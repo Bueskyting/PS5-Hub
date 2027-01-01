@@ -156,10 +156,14 @@ fn judge(installed: Option<String>, program: Option<&str>, mut releases: Vec<Rel
     Verdict { state, installed, latest: Some(plain(&latest.tag_name)), out: latest.published_at.as_deref().and_then(clock::from_digits), since }
 }
 
-fn github(path: &str) -> Result<Value, String> {
+/// For pages on the internet, with Windows' own certificates.
+pub fn web(seconds: u64) -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).tls_config(tls).build().into();
-    let answer = agent.get(format!("https://api.github.com/{path}")).header("User-Agent", "release-check").header("Accept", "application/vnd.github+json").call();
+    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(seconds))).tls_config(tls).build().into()
+}
+
+fn github(path: &str) -> Result<Value, String> {
+    let answer = web(20).get(format!("https://api.github.com/{path}")).header("User-Agent", "release-check").header("Accept", "application/vnd.github+json").call();
     let text = answer.and_then(|mut r| r.body_mut().with_config().limit(20 << 20).read_to_string()).map_err(|e| match e {
         ureq::Error::StatusCode(403 | 429) => "GitHub allows only so many checks an hour. Try again later.".to_string(),
         ureq::Error::StatusCode(code) => format!("GitHub answered with error {code}."),
@@ -181,7 +185,7 @@ fn reports(repo: &str, firmware: &str, since: &str) -> Result<(Vec<Report>, u64)
     Ok((list, more))
 }
 
-fn sha256(bytes: &[u8]) -> Option<String> {
+pub fn sha256(bytes: &[u8]) -> Option<String> {
     let mut sum = [0u8; 32];
     let size = bytes.len().try_into().ok()?;
     let status = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, null(), 0, bytes.as_ptr(), size, sum.as_mut_ptr(), 32) };
@@ -189,15 +193,23 @@ fn sha256(bytes: &[u8]) -> Option<String> {
 }
 
 /// The end of a file on the PS5; logs name the version at each start, so the last one counts.
-fn end(ftp: &mut Ftp, path: &str) -> Option<Vec<u8>> {
+pub fn end(ftp: &mut Ftp, path: &str) -> Option<Vec<u8>> {
     let (folder, name) = path.rsplit_once('/')?;
     let size = ftp.list(folder).ok()??.iter().find(|i| i.name == name)?.size;
     ftp.end_of(path, size, 6 << 20).ok()
 }
 
 fn from_payloads(list: &Value, id: &str) -> Option<String> {
-    let item = list["items"].as_array()?.iter().find(|p| p["id"] == id)?;
-    item["version"].as_str().map(plain).filter(|v| !v.is_empty())
+    let file = |p: &Value| p["filename"].as_str().unwrap_or_default().to_string();
+    let items = list["items"].as_array()?;
+    let item = items.iter().find(|p| p["id"] == id).or_else(|| items.iter().find(|p| ps5::key(&file(p)) == id))?;
+    // A program that was uploaded has its version only in its name: "garlic-savemgr_v2.0.21.elf".
+    let version = item["version"].as_str().map(str::to_string).or_else(|| {
+        let file = file(item);
+        let rest = file.get(id.len()..)?.to_lowercase();
+        Some(rest.trim_end_matches(".elf").trim_end_matches(".bin").to_string())
+    });
+    version.map(|v| plain(&v)).filter(|v| !v.is_empty())
 }
 
 pub fn check(host: &str) -> Check {
@@ -301,6 +313,8 @@ mod tests {
     fn reads_payload_managers_list() {
         let list = serde_json::json!({ "items": [{ "id": "ps5upload", "version": "v14.0.10" }, { "id": "x", "version": "" }] });
         assert_eq!((from_payloads(&list, "ps5upload").as_deref(), from_payloads(&list, "x"), from_payloads(&Value::Null, "x")), (Some("14.0.10"), None, None));
+        let uploaded = serde_json::json!({ "items": [{ "filename": "garlic-savemgr_v2.0.21.elf" }, { "filename": "ps5upload.elf" }] });
+        assert_eq!((from_payloads(&uploaded, "garlic-savemgr").as_deref(), from_payloads(&uploaded, "ps5upload")), (Some("2.0.21"), None));
     }
 
     /// cargo test -- --ignored --nocapture real_check

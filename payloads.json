@@ -1,0 +1,103 @@
+{
+  "name": "PS5 Hub",
+  "payloads": [
+    {
+      "id": "nexhen",
+      "name": "nexHEN",
+      "filename": "nexHEN_v1.50.elf",
+      "url": "https://github.com/ItsJokerZz/nexHEN/releases/download/v1.50/nexHEN-PS5.elf",
+      "description": "The homebrew enabler. Start it before the other tools. It also runs the file server (FTP) that PS5 Hub copies with.",
+      "version": "1.50",
+      "last_update": "2026-12-25",
+      "category": "System & Homebrew",
+      "checksum": "90696a2dbda2ba57f0bdc970d88da053cec2b0da5e3f30972ebf9c6ad87caf04",
+      "author": "ItsJokerZz",
+      "source": "https://github.com/ItsJokerZz/nexHEN/releases",
+      "details_url": "https://github.com/ItsJokerZz/nexHEN"
+    },
+    {
+      "id": "kstuff-14xx",
+      "name": "kstuff for 14.00 to 14.42",
+      "filename": "kstuff.elf",
+      "url": "https://github.com/Fenix46/kstuff-ng-14.xx/releases/download/v0.1.6/kstuff.elf",
+      "description": "Only for system software 14.00 to 14.42. PS5 Hub's Setup puts it where nexHEN looks for it: /data/nexHEN/assets/services/kstuff.elf. Don't add it to autoload as well.",
+      "version": "0.1.6",
+      "last_update": "2026-12-27",
+      "category": "System & Homebrew",
+      "checksum": "d9fed3a5a854c1b8a4dc24e5ad69e7fe4b33e60bda374d710b49d60f53dc74b9",
+      "author": "Fenix46",
+      "source": "https://github.com/Fenix46/kstuff-ng-14.xx/releases",
+      "details_url": "https://github.com/Fenix46/kstuff-ng-14.xx"
+    },
+    {
+      "id": "shadowmountplus",
+      "name": "ShadowMountPlus",
+      "filename": "ShadowMountPlus_v1.17beta13b.elf",
+      "url": "https://github.com/drakmor/ShadowMountPlus/releases/download/1.17beta13b/shadowmountplus.elf",
+      "description": "Shows homebrew apps and emulators from /data/homebrew on the home screen.",
+      "version": "1.17beta13b",
+      "last_update": "2026-12-23",
+      "category": "Games",
+      "checksum": "ae28a25402ffa3d11edf0de835aab052d2514ac7b1a4b0a50c38ddb853b5986e",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/ShadowMountPlus/releases",
+      "details_url": "https://github.com/drakmor/ShadowMountPlus"
+    },
+    {
+      "id": "ps5-web-file-manager",
+      "name": "File Manager",
+      "filename": "ps5-web-file-manager_v1.19.elf",
+      "url": "https://github.com/owendswang/ps5-web-file-manager/releases/download/v1.19/web-file-mgr-v1.19.elf",
+      "description": "The PS5's files in a browser, on port 8888. PS5 Hub reads the free space from it.",
+      "version": "1.19",
+      "last_update": "2026-12-30",
+      "category": "Files & Saves",
+      "checksum": "c1f6cbbb0d38036cb86cb3e76c82e7bdf47d9cb108df84aca08d91b30db4712c",
+      "author": "owendswang",
+      "source": "https://github.com/owendswang/ps5-web-file-manager/releases",
+      "details_url": "https://github.com/owendswang/ps5-web-file-manager"
+    },
+    {
+      "id": "garlic-savemgr",
+      "name": "Save Manager",
+      "filename": "garlic-savemgr_v2.0.21.elf",
+      "url": "https://github.com/earthonion/garlic-savemgr/releases/download/v2.0.21/garlic-savemgr.elf",
+      "description": "Exports and imports saves in a browser, on port 8082.",
+      "version": "2.0.21",
+      "last_update": "2027-01-01",
+      "category": "Files & Saves",
+      "checksum": "4cb5cd6b8f186c99cd5f6bfbdacdd1b33d09d80e8ccdd199c3c565b3b295c41a",
+      "author": "earthonion",
+      "source": "https://github.com/earthonion/garlic-savemgr/releases",
+      "details_url": "https://github.com/earthonion/garlic-savemgr"
+    },
+    {
+      "id": "gta6-trainer",
+      "name": "GTA 6 Trainer",
+      "filename": "gta6-trainer.elf",
+      "url": "https://github.com/Bueskyting/PS5-Hub/releases/download/v1.8.0/gta6-trainer.elf",
+      "description": "Single-player trainer for GTA 6 version 1.003.001. Start it once your save is loaded; every switch is off at first.",
+      "version": "1.8.0",
+      "last_update": "2027-01-01",
+      "category": "Games",
+      "checksum": "a6b80f508829eeb38558fa1a633fb98ee4de9e6dc083eec2f50d2938331c4f38",
+      "author": "Bueskyting",
+      "source": "https://github.com/Bueskyting/PS5-Hub/releases",
+      "details_url": "https://github.com/Bueskyting/PS5-Hub"
+    },
+    {
+      "id": "controller-battery",
+      "name": "Controller Battery",
+      "filename": "controller-battery.elf",
+      "url": "https://github.com/Bueskyting/PS5-Hub/releases/download/v1.8.0/controller-battery.elf",
+      "description": "Tells PS5 Hub how full the controllers are. PS5 Hub starts it by itself.",
+      "version": "1.8.0",
+      "last_update": "2027-01-01",
+      "category": "Utilities & Tools",
+      "checksum": "956f387178e2d2c12dedde42a1b72065a104692c963e5203476d026eeaa929b7",
+      "author": "Bueskyting",
+      "source": "https://github.com/Bueskyting/PS5-Hub/releases",
+      "details_url": "https://github.com/Bueskyting/PS5-Hub"
+    }
+  ]
+}

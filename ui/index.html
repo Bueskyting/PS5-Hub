@@ -59,7 +59,6 @@
   .spacer { flex: 1; min-height: 16px; margin: 14px 4px; background: repeating-linear-gradient(#121214 0 2px, #3d3d44 2px 3px, transparent 3px 10px); }
   #views { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #views button { min-height: 40px; border-radius: 10px; padding: 6px 8px; font-size: 15px; }
-  #views button:last-child { grid-column: 1 / -1; }
   #views button[aria-current="true"] { background: linear-gradient(#dddcd7, #bdbcb6); color: #26262a; border-color: #8b8a84; }
   #play { width: 100%; min-height: 50px; margin-bottom: 14px; border-color: var(--cross); background: var(--cross); color: #0b1020; font-size: 18px; font-weight: 700; box-shadow: 0 3px 0 #101012; }
   #play:hover { background: #9bb6f6; }
@@ -165,9 +164,17 @@
   .page a, .page .link { color: #9bb6f6; background: none; border: 0; box-shadow: none; padding: 0; border-radius: 2px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
   .page .link:hover { background: none; color: #c3d3fb; }
   .item .link { display: block; font-size: 14px; margin-top: 4px; }
+  /* Setup: a lamp for each step, like the ones of the tools. */
+  #steps { border-top: 1px solid var(--edge); margin-bottom: 20px; }
+  .lamp { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid #596080; color: #0b1020; font-size: 15px; font-weight: 700; line-height: 1; }
+  .lamp.done { background: var(--led); border-color: var(--led); }
+  .lamp.ask { background: #f3c969; border-color: #f3c969; }
+  .lamp.bad { background: #ff9aa3; border-color: #ff9aa3; }
+  .lamp.now { border-color: var(--cross); border-right-color: transparent; animation: spin 1.1s linear infinite; }
+  .item .tick { margin: 8px 0 0; }
   textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; background: #0a0b12; border: 1px solid #596080; border-radius: 8px; padding: 10px 12px; resize: vertical; }
   @media (max-height: 760px) { .tool { min-height: 40px; padding: 4px 10px; } .tool svg { width: 26px; height: 26px; } }
-  @media (prefers-reduced-motion: reduce) { .reading .disc { animation-duration: 6s; } button:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .reading .disc { animation-duration: 6s; } .lamp.now { animation: none; } button:active { transform: none; } }
 </style>
 </head>
 <body>
@@ -193,6 +200,7 @@
     <button type="button" data-view="report">Crash report</button>
     <button type="button" data-view="payloads">Payloads</button>
     <button type="button" data-view="keys">GTA 6 keys</button>
+    <button type="button" data-view="setup">Setup</button>
     <button type="button" data-view="settings">Settings</button>
   </div>
 </nav>
@@ -238,6 +246,14 @@
       <p>Start the programs that Payload Manager holds on the PS5. Close games first when you start something new.</p>
       <div class="note" id="payloadNote" role="status"></div>
       <div class="list" id="payloadList"></div>
+    </div></div>
+
+    <div id="setup" class="page" hidden><div>
+      <h3>Setup</h3>
+      <p>Adds the tools that PS5 Hub works with to the PS5, and lets them start by themselves. What is there already stays as it is. Turn on homebrew, open Payload Manager on the PS5, and close games first.</p>
+      <div id="steps"></div>
+      <div class="row"><button id="doSetup" type="button" class="primary" hidden>Set up this PS5</button></div>
+      <div class="note" id="setupNote" role="status"></div>
     </div></div>
 
     <div id="upload" class="page" hidden><div>
@@ -411,14 +427,14 @@
       b.setAttribute('aria-current', String(inTool && i === current));
     });
     document.querySelectorAll('#views button').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.view === view)); });
-    $('title').textContent = inTool ? t.name : { welcome: 'First start', screen: 'PS5 screen', upload: 'Add games', saves: 'Saves', updates: 'Updates', report: 'Crash report', payloads: 'Payloads', keys: 'GTA 6 keys', settings: 'Settings' }[view];
+    $('title').textContent = inTool ? t.name : { welcome: 'First start', screen: 'PS5 screen', upload: 'Add games', saves: 'Saves', updates: 'Updates', report: 'Crash report', payloads: 'Payloads', keys: 'GTA 6 keys', setup: 'Setup', settings: 'Settings' }[view];
     $('status').textContent = view === 'screen' && stream === 'on' ? 'Ctrl+Alt+Shift and Z frees the mouse, X is full screen, Q stops' : !inTool ? '' : is === undefined ? 'Checking…' : is ? 'Running' : 'Not running';
-    $('reload').hidden = ['payloads', 'saves', 'updates'].indexOf(view) < 0 && !inTool;
+    $('reload').hidden = ['payloads', 'saves', 'updates', 'setup'].indexOf(view) < 0 && !inTool; $('reload').disabled = view === 'setup' && settingUp;
     $('full').hidden = $('stop').hidden = view !== 'screen' || stream === 'off'; $('full').disabled = stream !== 'on';
     $('play').setAttribute('aria-current', String(view === 'screen')); $('play').textContent = stream === 'off' || view === 'screen' ? 'Play' : 'Back to the PS5';
     $('screen').classList.toggle('reading', stream === 'starting'); $('again').hidden = stream !== 'off';
     $('screenTitle').textContent = { off: 'The PS5’s screen is off', starting: 'Connecting to the PS5…', stuck: 'No picture yet', on: '' }[stream]; $('screenText').textContent = streamText;
-    ['welcome', 'screen', 'upload', 'saves', 'updates', 'report', 'payloads', 'keys', 'settings'].forEach(function (v) { $(v).hidden = view !== v; });
+    ['welcome', 'screen', 'upload', 'saves', 'updates', 'report', 'payloads', 'keys', 'setup', 'settings'].forEach(function (v) { $(v).hidden = view !== v; });
     document.querySelector('nav').inert = view === 'welcome';
     $('reading').hidden = !inTool || open || is !== undefined; $('readTitle').textContent = 'Reading ' + t.name + '…';
     $('offline').hidden = !inTool || open || is !== false;
@@ -466,9 +482,55 @@
     if (copyStage !== p.what + p.stage) { copyStage = p.what + p.stage; copyStart = now; copyFrom = p.done; }
     var part = p.total ? Math.min(1, p.done / p.total) : 0, gone = (now - copyStart) / 1000, speed = gone > 3 ? (p.done - copyFrom) / gone : 0, left = speed ? (p.total - p.done) / speed : 0;
     $('copyName').textContent = $('copyName').title = p.what; $('copyBar').style.width = part * 100 + '%';
-    $('copyText').textContent = p.stage + ' ' + Math.floor(part * 100) + '%' + (speed ? ', ' + (left > 90 ? Math.round(left / 60) + ' min' : Math.max(1, Math.round(left)) + ' s') + ' left' : '');
+    $('copyText').textContent = !p.total ? p.stage + '…' : p.stage + ' ' + Math.floor(part * 100) + '%' + (speed ? ', ' + (left > 90 ? Math.round(left / 60) + ' min' : Math.max(1, Math.round(left)) + ' s') + ' left' : '');
   };
   $('copyStop').addEventListener('click', function () { $('copyStop').disabled = true; $('copyText').textContent = 'Stopping…'; call('stopCopy').finally(function () { setTimeout(function () { $('copyStop').disabled = false; }, 1500); }); });
+
+  // Setup
+  var STEPS = { manager: 'Payload Manager', tools: 'Tools', nexhen: 'nexHEN', kstuff: 'kstuff', order: 'Start order' };
+  var steps = [], settingUp = false, replaceOrder = false, setupTurn = 0;
+  function drawSteps() {
+    $('steps').textContent = '';
+    steps.forEach(function (s) {
+      var row = make('div', 'item'), about = make('div'), lamp = make('span', 'lamp ' + s.state, { done: '✓', ask: '?', bad: '!' }[s.state] || '');
+      lamp.setAttribute('role', 'img'); lamp.setAttribute('aria-label', { done: 'Done', ask: 'Your choice', bad: 'Failed', now: 'In progress' }[s.state] || 'To do');
+      about.append(make('strong', '', STEPS[s.id]), make('small', s.state === 'bad' ? 'bad' : '', s.text));
+      if (s.state === 'ask') {
+        var tick = make('label', 'tick'), box = make('input'); box.type = 'checkbox'; box.checked = replaceOrder; box.disabled = settingUp;
+        box.addEventListener('change', function () { replaceOrder = box.checked; drawSetup(); }); tick.append(box, 'Use the suggested start order'); about.append(tick);
+      }
+      row.append(lamp, about); $('steps').append(row);
+    });
+    drawSetup();
+  }
+  function drawSetup() {
+    var open = steps.some(function (s) { return s.state === 'todo' || s.state === 'bad'; }) || replaceOrder && steps.some(function (s) { return s.state === 'ask'; });
+    $('doSetup').hidden = !steps.length || !open && !settingUp; $('doSetup').disabled = settingUp;
+    $('doSetup').textContent = settingUp ? 'Setting up…' : steps.length && steps[0].state === 'bad' ? 'Try again' : 'Set up this PS5';
+  }
+  function lookAtSetup() {
+    if (settingUp) return;
+    var turn = ++setupTurn; replaceOrder = false; say('setupNote', 'Looking at the PS5…');
+    call('setupLook').then(function (found) {
+      if (turn !== setupTurn || settingUp) return;
+      steps = found; drawSteps();
+      say('setupNote', steps.every(function (s) { return s.state === 'done' || s.state === 'ask'; }) ? 'This PS5 is set up.' : '', 'good');
+    }, function (e) { if (turn === setupTurn) say('setupNote', e, 'bad'); });
+  }
+  window.setupStep = function (s) { steps = steps.map(function (o) { return o.id === s.id ? s : o; }); drawSteps(); };
+  $('doSetup').addEventListener('click', function () {
+    setupTurn++; settingUp = true; say('setupNote', ''); steps = steps.map(function (s) { return s.state === 'bad' ? { id: s.id, state: 'todo', text: '' } : s; }); drawSteps(); render();
+    call('setup', { replace: replaceOrder }).then(function (done) {
+      replaceOrder = false;
+      return done.missing ? ['Not every tool is there yet. Press the button again later; the rest stays.', 'bad'] : done.again ? ['Almost done. Restart the PS5, turn homebrew on again and open Setup once more: only then it shows which kstuff the PS5 needs.', 'good'] : [!done.restart ? 'Done. This PS5 is set up.' : 'Done. Now restart the PS5 and turn homebrew on again.' + (steps.some(function (s) { return s.id === 'order' && s.state === 'done'; }) ? ' From then on, the tools start by themselves.' : ''), 'good'];
+    }, function (e) {
+      steps = steps.map(function (s) { return s.state === 'now' ? { id: s.id, state: e.indexOf('Stopped') === 0 ? 'todo' : 'bad', text: e } : s; });
+      return [!steps.some(function (s) { return s.state === 'bad'; }) ? e : steps[0].state === 'bad' ? '' : 'What was done so far stays. You can try again.', 'bad'];
+    }).then(function (said) {
+      settingUp = false; say('setupNote', said[0], said[1]); drawSteps(); render(); checkAll();
+      if (view !== 'setup') toast(said[1] === 'good' ? said[0] : 'The setup isn’t finished. See Setup.');
+    });
+  });
 
   // Add games
   var queue = [], sending = false;
@@ -742,14 +804,14 @@
   $('hello').addEventListener('submit', function (e) {
     e.preventDefault(); $('firstError').textContent = '';
     var c = Object.assign({}, config, { host: $('firstHost').value.trim() });
-    call('save', { config: c }).then(function () { config = c; up = {}; drawMenu(); openTool(0); checkAll(); }, function (e) { $('firstError').textContent = e; });
+    call('save', { config: c }).then(function () { config = c; up = {}; drawMenu(); document.querySelector('[data-view=setup]').click(); checkAll(); }, function (e) { $('firstError').textContent = e; });
   });
   $('add').addEventListener('click', function () { addEntry('', '').focus(); });
   document.querySelectorAll('#views button').forEach(function (b) {
     b.addEventListener('click', function () {
       if (stopWaiting) stopWaiting();
       view = b.dataset.view; render();
-      if (view === 'payloads') drawPayloads(); else if (view === 'upload') drawLeft(); else if (view === 'saves') drawSaves(); else if (view === 'updates') drawUpdates(false); else if (view === 'report') $('what').focus(); else if (view === 'keys') { $('carKeys').checked = config.car_keys; $('instant').checked = config.instant_driving; if (!changed) drawKeys(); } else { fillForm(config); $('version').textContent = 'PS5 Hub ' + info.version; }
+      if (view === 'payloads') drawPayloads(); else if (view === 'upload') drawLeft(); else if (view === 'saves') drawSaves(); else if (view === 'updates') drawUpdates(false); else if (view === 'setup') lookAtSetup(); else if (view === 'report') $('what').focus(); else if (view === 'keys') { $('carKeys').checked = config.car_keys; $('instant').checked = config.instant_driving; if (!changed) drawKeys(); } else { fillForm(config); $('version').textContent = 'PS5 Hub ' + info.version; }
     });
   });
   // The PS5's screen. The picture is Moonlight's, which the program lays over the stage.
@@ -772,6 +834,7 @@
     if (view === 'payloads') { drawPayloads(); return; }
     if (view === 'saves') { drawSaves(); return; }
     if (view === 'updates') { drawUpdates(true); return; }
+    if (view === 'setup') { lookAtSetup(); return; }
     if (opened[tool().port]) tell('reload', { port: tool().port }); else delete up[tool().port];
     render(); check();
   });
@@ -785,7 +848,7 @@
     starting = true; startNote = ''; render();
     call('payloads').then(function (list) {
       var file = list.find(function (x) { return x.path.endsWith(TRAINER_FILE); });
-      if (!file) throw 'The trainer isn’t in Payload Manager. Upload gta6-trainer.elf there first.';
+      if (!file) throw 'The trainer isn’t on the PS5 yet. Open Setup to add it.';
       return call('start', { path: file.path });
     }).then(function () { return trainerUp(8); }).then(function (is) {
       if (is) seen(TRAINER, true); else startNote = 'The PS5 started it, but it doesn’t answer yet. Check again in a moment.';

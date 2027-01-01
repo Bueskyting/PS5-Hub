@@ -60,6 +60,8 @@ pub struct Payload {
     pub about: String,
     pub path: String,
     pub running: bool,
+    #[serde(skip)]
+    file: String,
 }
 
 pub fn payloads(host: &str) -> Result<Vec<Payload>, String> {
@@ -69,21 +71,80 @@ pub fn payloads(host: &str) -> Result<Vec<Payload>, String> {
     let names: Vec<&str> = processes["processes"].as_array().into_iter().flatten().filter_map(|p| p["name"].as_str()).collect();
     for item in &mut items {
         // These run under names that say nothing; their pages give them away.
-        item.running = match plain(&item.name).as_str() {
-            "garlicsavemgr" => is_open(host, 8082),
-            "ps5webfilemanager" => is_open(host, FILES),
-            "gta6trainer" => is_open(host, TRAINER),
-            "controllerbattery" => is_open(host, BATTERY),
-            _ => runs_as(&item.name, &names),
+        item.running = match key(&item.file).as_str() {
+            "garlic-savemgr" => is_open(host, 8082),
+            "ps5-web-file-manager" | "web-file-mgr" => is_open(host, FILES),
+            "gta6-trainer" => is_open(host, TRAINER),
+            "controller-battery" => is_open(host, BATTERY),
+            _ => runs_as(&item.name, &names) || runs_as(&item.file, &names),
         };
     }
     Ok(items)
+}
+
+/// A program's name without version or console, as Payload Manager files it: "web-file-mgr-v1.19.elf" is "web-file-mgr".
+pub fn key(file: &str) -> String {
+    let name = file.to_lowercase();
+    let name = name.strip_suffix(".elf").or(name.strip_suffix(".bin")).unwrap_or(&name);
+    let sep = |c: char| "-_. ".contains(c);
+    let digit = |s: &str| s.starts_with(|c: char| c.is_ascii_digit());
+    let end = name.match_indices(sep).map(|(i, _)| i).find(|&i| digit(&name[i + 1..]) || name[i + 1..].strip_prefix('v').is_some_and(digit));
+    let name = &name[..end.unwrap_or(name.len())];
+    let short = name.strip_suffix("ps5").or(name.strip_suffix("ps4")).and_then(|n| n.strip_suffix(sep));
+    short.filter(|n| !n.is_empty()).unwrap_or(name).to_string()
+}
+
+/// A program in Payload Manager.
+#[derive(Debug, Clone, Default)]
+pub struct Stored {
+    /// Its place there, which the start order uses: "local/nexhen".
+    pub slot: String,
+    /// Only for programs that Payload Manager installed from a list.
+    pub id: String,
+    pub file: String,
+    pub path: String,
+}
+
+pub fn stored(host: &str, port: u16) -> Result<Vec<Stored>, String> {
+    let list = get(host, port, "/list_payloads")?;
+    let items = list["items"].as_array().ok_or("Payload Manager’s list can’t be read. It may be an old version: update it first.")?;
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+    Ok(items.iter().map(|p| Stored { slot: text(&p["slot"]), id: text(&p["id"]), file: text(&p["filename"]), path: text(&p["path"]) }).collect())
+}
+
+/// Gives Payload Manager a new program. It refuses one whose place is taken, so nothing on the PS5 is replaced.
+pub fn add_payload(host: &str, port: u16, file: &str, program: &[u8]) -> Result<(), String> {
+    let sent = agent(180).post(format!("http://{host}:{port}/manage:upload?filename={}&mode=new", encode(file))).header("X-PLDMGR-Request", "1").send(program);
+    sent.map(|_| ()).map_err(|e| format!("Payload Manager didn’t take {file}: {e}"))
+}
+
+/// Whether Payload Manager starts programs by itself, and which: "local/nexhen,!20000,local/shadowmountplus".
+pub fn start_order(host: &str, port: u16) -> Result<(bool, String), String> {
+    let config = get(host, port, "/get_config")?;
+    let list = config["AUTOLOAD_LIST"].as_str().ok_or("Payload Manager’s start order can’t be read.")?;
+    Ok((config["AUTOLOAD_ENABLED"] == true, list.to_string()))
+}
+
+pub fn set_start_order(host: &str, port: u16, list: &str) -> Result<(), String> {
+    let body = serde_json::json!({ "AUTOLOAD_ENABLED": true, "AUTOLOAD_LIST": list }).to_string();
+    let sent = agent(20).post(format!("http://{host}:{port}/set_config")).header("X-PLDMGR-Request", "1").header("Content-Type", "application/json").send(body);
+    sent.map_err(|e| format!("Payload Manager didn’t take the start order: {e}"))?;
+    if start_order(host, port)? != (true, list.to_string()) {
+        return Err("Payload Manager shows another start order than the one it was given. Check it under Autoload there.".into());
+    }
+    Ok(())
 }
 
 /// Whether a game or an app is open. None if Payload Manager doesn't answer.
 pub fn app_open(host: &str) -> Option<bool> {
     let list = get(host, MANAGER, "/processes_list").ok()?;
     Some(has_app(&list))
+}
+
+/// The names of what runs on the PS5.
+pub fn running(host: &str, port: u16) -> Result<Vec<String>, String> {
+    let list = get(host, port, "/processes_list")?;
+    Ok(list["processes"].as_array().into_iter().flatten().filter_map(|p| Some(p["name"].as_str()?.to_string())).collect())
 }
 
 /// The streaming host keeps an empty shell of 0.1 MB open, which isn't a game.
@@ -122,6 +183,7 @@ fn payloads_in(list: &Value) -> Vec<Payload> {
             version: text(&p["version"]),
             about: text(&p["description"]),
             path: text(&p["path"]),
+            file: text(&p["filename"]),
             running: false,
         })
         .filter(|p| p.path.starts_with('/'))
@@ -152,7 +214,7 @@ pub fn start_payload(host: &str, path: &str) -> Result<(), String> {
     start_on(host, MANAGER, path)
 }
 
-fn start_on(host: &str, port: u16, path: &str) -> Result<(), String> {
+pub fn start_on(host: &str, port: u16, path: &str) -> Result<(), String> {
     let list = get(host, port, "/list_payloads").map_err(|_| "Payload Manager isn't answering.".to_string())?;
     if !payloads_in(&list).iter().any(|p| p.path == path) {
         return Err("That payload isn't on the PS5 any more. Refresh the list.".into());
@@ -211,6 +273,17 @@ mod tests {
         }
         for off in ["eymenhuda-elninoautoloader.elf", "ps5upload"] {
             assert!(!runs_as(off, &names), "{off}");
+        }
+    }
+
+    #[test]
+    fn files_programs_like_payload_manager() {
+        for (file, want) in [
+            ("nexHEN-PS5.elf", "nexhen"), ("nexHEN_v1.50.elf", "nexhen"), ("web-file-mgr-v1.19.elf", "web-file-mgr"), ("ps5-web-file-manager_v1.19.elf", "ps5-web-file-manager"),
+            ("ShadowMountPlus_v1.17beta13b.elf", "shadowmountplus"), ("garlic-savemgr_v2.0.21.elf", "garlic-savemgr"), ("gta6-trainer.elf", "gta6-trainer"),
+            ("controller-battery.ELF", "controller-battery"), ("elfldr.ps5.1.bin", "elfldr"), ("ps5.elf", "ps5"), ("é-1.elf", "é"), ("", ""),
+        ] {
+            assert_eq!(key(file), want, "{file}");
         }
     }
 

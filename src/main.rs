@@ -12,6 +12,7 @@ mod moonlight;
 mod ps5;
 mod report;
 mod saves;
+mod setup;
 mod updates;
 mod upload;
 
@@ -377,6 +378,15 @@ fn command(name: &str, args: Value, shared: &Shared, proxy: &EventLoopProxy<Mess
         }
         "report" => report::make(&config.host, &config::place(&config.reports), &text("what")).map(|r| json!(r)),
         "updates" => Ok(json!(updates::check(&config.host))),
+        "setupLook" | "setup" => {
+            let open = || ftp::Ftp::open(&config.host);
+            let ps5 = setup::Ps5 { host: &config.host, manager: ps5::MANAGER, ftp: &open, web: &setup::web, pause: Duration::from_secs(2) };
+            if name == "setupLook" {
+                return Ok(json!(setup::look(&ps5)));
+            }
+            let tell = |step| drop(proxy.send_event(Message::Script(format!("setupStep({})", json!(step)))));
+            jobs::run(&progress(proxy), |p| setup::run(&ps5, args["replace"] == true, p, &tell)).map(|done| json!(done))
+        }
         "openFolder" => {
             let name = text("name");
             let base = config::place(if text("place") == "backups" { &config.backups } else { &config.reports });

@@ -10,6 +10,7 @@ One Windows app for the homebrew tools on your PS5. Open it, pick a tool, and it
 
 | | |
 |---|---|
+| **Setup** | Puts the tools on your PS5 and lets them start by themselves. |
 | **Tools in one window** | Payload Manager, File Manager, Save Manager, PSXS5, Package Installer and the trainer. A green dot shows what is running. You can add your own by name and port. |
 | **Play** | Shows the PS5's screen inside the hub at 1080p and 60 fps, with sound, keyboard and mouse. |
 | **GTA 6 keys** | Your own keys on foot and in a car. Caps Lock switches between the two. |
@@ -17,7 +18,7 @@ One Windows app for the homebrew tools on your PS5. Open it, pick a tool, and it
 | **Add games** | Drop a PS1 or PS3 game on the window. Every file is compared with the original. |
 | **Saves** | Keeps one checked backup of each save on your PC. |
 | **Payloads** | Starts what Payload Manager holds on the PS5. |
-| **Updates** | Shows which of your tools have a newer version. It never installs anything. |
+| **Updates** | Shows which of your tools have a newer version. It doesn't install them. |
 | **Crash report** | Collects the PS5's logs in one folder after a crash. |
 | **Controller battery** | Shows the charge and warns you at the percentage you choose. |
 
@@ -47,22 +48,7 @@ One Windows app for the homebrew tools on your PS5. Open it, pick a tool, and it
 
 A restart always turns homebrew off again, so this step comes back each time.
 
-### 2. Put the tools on the PS5
-
-Add these to Payload Manager. Get each one only from its own page:
-
-| Tool | What for |
-|---|---|
-| [nexHEN](https://github.com/ItsJokerZz/nexHEN/releases) | Runs homebrew. Also gives the hub its file server (FTP). **Needed.** |
-| [ps5-web-file-manager](https://github.com/owendswang/ps5-web-file-manager/releases) | File Manager, and the free space in the hub |
-| [garlic-savemgr](https://github.com/earthonion/garlic-savemgr/releases) | Save Manager |
-| [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus/releases) | Puts PSXS5, PS5SX3 and ProsperoSunshine on the home screen |
-
-In Payload Manager's **Autoload** tab you can start them all by themselves. This order works here: nexHEN, 20 seconds of delay, ShadowMountPlus, 10 seconds, File Manager, 10 seconds, Save Manager.
-
-**On 14.42:** the kstuff inside nexHEN 1.50 did not start here. Version 0.1.6 of [kstuff for 14.xx](https://github.com/Fenix46/kstuff-ng-14.xx/releases) did. Copy its `kstuff.elf` over `/data/nexHEN/assets/services/kstuff.elf` on the PS5 and restart.
-
-### 3. Start PS5 Hub
+### 2. Start PS5 Hub
 
 1. Download the zip from the [Releases page](../../releases) and unpack it into a folder of its own, for example `C:\PS5-Hub`. The hub keeps its settings and backups there.
 2. Open `PS5-Hub.exe`. Windows may warn you because the program isn't signed. If you would rather not trust it, [build it yourself](#build-it-yourself).
@@ -70,9 +56,42 @@ In Payload Manager's **Autoload** tab you can start them all by themselves. This
 
 ![The first start](pictures/welcome.png)
 
-### 4. Add the two small PS5 programs
+### 3. Press Set up this PS5
 
-The zip also holds `controller-battery.elf` and `gta6-trainer.elf`. Open **Payload Manager** in the hub and upload both. The hub starts the battery one by itself. The trainer waits for you.
+1. Open Payload Manager on the PS5 and close any game.
+2. After **Connect**, the hub opens its **Setup** screen. Press **Set up this PS5** and wait until every step has a green check. That takes a minute or two.
+3. Restart the PS5 and turn on homebrew again. From then on, the tools start by themselves.
+
+![Setup](pictures/setup.png)
+
+Setup downloads these tools from their own GitHub pages, checks each one against its checksum, and adds them to Payload Manager:
+
+| Tool | What for |
+|---|---|
+| [nexHEN](https://github.com/ItsJokerZz/nexHEN) | Runs homebrew. Also gives the hub its file server (FTP). |
+| [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus) | Puts PSXS5, PS5SX3 and ProsperoSunshine on the home screen |
+| [ps5-web-file-manager](https://github.com/owendswang/ps5-web-file-manager) | File Manager, and the free space in the hub |
+| [garlic-savemgr](https://github.com/earthonion/garlic-savemgr) | Save Manager |
+| `gta6-trainer.elf` and `controller-battery.elf` | This project's own two programs. The hub starts the battery one by itself. The trainer waits for you. |
+
+**What is on your PS5 already stays.** Tools you have keep their version. If you have your own start order, it changes only if you tick **Use the suggested start order**, and your other payloads stay in it, except what would clash with nexHEN: another homebrew enabler, elfldr, ftpsrv or a second kstuff.
+
+**On 14.00 to 14.42**, Setup also adds version 0.1.6 of [kstuff for 14.xx](https://github.com/Fenix46/kstuff-ng-14.xx), because the kstuff inside nexHEN 1.50 doesn't support these versions. It stays at 0.1.6, the version that has been tried here.
+
+<details>
+<summary><strong>Without the hub, or by hand</strong></summary>
+
+- **With Payload Manager alone:** in its settings, turn on **Multiple Payload Sources**, open **Manage Sources** and add this link. The same tools are then ready to install there:
+
+  ```
+  https://raw.githubusercontent.com/Bueskyting/PS5-Hub/main/payloads.json
+  ```
+
+- **Start order**, in the **Autoload** tab: nexHEN, 20 seconds of delay, ShadowMountPlus, 10 seconds, File Manager, 10 seconds, Save Manager.
+- **On 14.00 to 14.42:** start nexHEN once. Then copy the `kstuff.elf` of [version 0.1.6](https://github.com/Fenix46/kstuff-ng-14.xx/releases/tag/v0.1.6) by FTP (port 2121) to `/data/nexHEN/assets/services/kstuff.elf` and restart the PS5. Don't add a kstuff to autoload as well.
+- **The two small programs** are also in the zip. Upload them in Payload Manager.
+
+</details>
 
 That's it. Everything below is optional.
 
@@ -156,7 +175,8 @@ Close your games, then press **Back up**. Each save has one backup in the `Save 
 | Every dot stays grey | Turn on homebrew on the PS5 again (step 1). Check the PS5's address in the hub's settings. The PC and the PS5 must be in the same network. |
 | "The PS5's file server (ftpsrv) isn't running" | In nexHEN Toolbox on the PS5, open **Configuration > Services** and turn on FTP. |
 | No free space shown | Start File Manager from **Payloads**. |
-| No battery shown | Upload `controller-battery.elf` to Payload Manager. |
+| No battery shown, or the trainer is missing | Open **Setup** in the hub. It adds what isn't there. |
+| Setup stops at a step | The step says why. Press the button again: it goes on where it stopped. |
 | Play says the host is off | Open ProsperoSunshine on the PS5 and choose **Start host**. |
 | No picture in Play | Open `Moonlight.exe` by itself once and pair it. Turn HDR off on the PS5. |
 | The trainer doesn't connect | Load your save first. Check that the game's version is 01.003.001. |
@@ -165,7 +185,7 @@ Close your games, then press **Back up**. Each save has one backup in the `Save 
 
 ## What goes over the internet
 
-The hub talks to your PS5 in your home network. By itself it uses the internet only for **Updates**, when you open that screen: it asks GitHub for the newest versions of the tools. It collects nothing about you.
+The hub talks to your PS5 in your home network. It uses the internet only on two screens. **Updates** asks GitHub for the newest versions of the tools. **Setup**, when you press its button, reads the tool list of this project and downloads the tools that are missing, all from GitHub. It collects nothing about you.
 
 ## Build it yourself
 
@@ -176,7 +196,7 @@ cargo test
 cargo build --release
 ```
 
-The program is then in `target\release\PS5-Hub.exe`. Four tests need a real PS5 and are left out. To run them, set `PS5_HOST` to its address and use `cargo test -- --ignored`.
+The program is then in `target\release\PS5-Hub.exe`. Five tests need a real PS5 and are left out. To run them, set `PS5_HOST` to its address and use `cargo test -- --ignored`.
 
 **The two PS5 programs**, on Linux or in WSL with clang 18, lld 18 and the [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk):
 
@@ -187,11 +207,13 @@ bash controller-battery/build.sh
 
 `bash trainer/test/run.sh` tests the trainer on a PC with a pretend game. More about the trainer is in [trainer/README.md](trainer/README.md).
 
+**The tool list** is [payloads.json](payloads.json). GitHub looks for newer versions once a day with `tools/update_list.py`. A new version goes in three days after its release, so that a broken or hijacked one gets noticed first. A hub for your own fork can use another list: set `PS5_HUB_LIST` to its address when you build.
+
 ## License and thanks
 
 PS5 Hub, the trainer and the battery program are free software under the [GPL-3.0](LICENSE). There is no warranty. Please don't sell them.
 
-The trainer stands on the work of many people. [THIRD-PARTY.md](THIRD-PARTY.md) names all of them. Thank you to everyone who shares their work, and to the authors of the tools this hub opens. None of those tools are included here.
+The trainer stands on the work of many people. [THIRD-PARTY.md](THIRD-PARTY.md) names all of them. Thank you to everyone who shares their work, and to the authors of the tools this hub opens. None of those tools are included here: Setup gets them from their authors' pages.
 
 Built together with [Claude Code](https://claude.com/claude-code).
 
