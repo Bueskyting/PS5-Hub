@@ -134,11 +134,11 @@ It also works from your phone: open `http://` + your PS5's address + `:6172`.
 
 <img src="pictures/trainer-phone.png" alt="The trainer on a phone" width="300">
 
-**Tried one by one in the game:** no damage, unlimited ammo, never wanted, police ignore you, best criminal profile, endless stamina, Dead Eye, no car damage, fuel, nitro, unlock cars, stop the clock, set the time, random car and drive to.
+**Tried one by one in the game:** no damage, unlimited ammo, never wanted, police ignore you, best criminal profile, endless stamina, Dead Eye, no car damage, fuel, nitro, unlock cars, stop the clock, set the time, random car, drive to, and cars fly with cars, trucks, a plane and a bike.
 
 **Measured in the running game:** run 5 times faster (30 to 37 m/s), super jump (about 8 m high), people fly (from the first hit), cars and trucks fly (about 100 m in the open, less if they hit something), rapid fire and super accuracy.
 
-**Runs, but not checked one by one:** no recoil, one-hit kill, best relationship, and sending planes, helicopters or bikes flying.
+**Runs, but not checked one by one:** no recoil, one-hit kill, best relationship, and cars fly with helicopters.
 
 Good to know:
 
