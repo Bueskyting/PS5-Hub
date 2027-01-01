@@ -193,4 +193,6 @@ PS5 Hub, the trainer and the battery program are free software under the [GPL-3.
 
 The trainer stands on the work of many people. [THIRD-PARTY.md](THIRD-PARTY.md) names all of them. Thank you to everyone who shares their work, and to the authors of the tools this hub opens. None of those tools are included here.
 
+Built together with [Claude Code](https://claude.com/claude-code).
+
 This project has nothing to do with Sony, Rockstar Games or Take-Two, and isn't approved by them. PlayStation, PS5 and Grand Theft Auto are trademarks of their owners. The picture behind the trainer is a screenshot from GTA 6. It belongs to the game's owners and isn't covered by the license.
