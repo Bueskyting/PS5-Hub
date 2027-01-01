@@ -15,6 +15,8 @@ static void sf(uint64_t a, float v) { memcpy(f_at(a), &v, 4); }
 #define HAS(t) (strstr(st(), t) != NULL)
 static void fresh(void) { core_all_off(NULL); f_run = 1; f_refuse = 0; f_pid++; f_build(); f_clock += 5000; st(); f_writes = f_nlog = 0; }
 static int allowed(uint64_t a) { /* the only fields that may ever change */
+    for (int i = 0; i < 2; i++) if (a == f_block[i] + 0xD0 || a == f_block[i] + 0x150 || a == f_dmg[i] + 0xC) return 1;
+    for (int i = 0; i < OTHERS; i++) { if (a == f_oblock[i] + 0xD0 || a == f_oblock[i] + 0x150) return 1; if (f_loose[i] && a == f_loose[i] + 0xD0) return 1; for (int j = 0; j < 21 && f_loose[i]; j++) if (a == f_limb[i][j] + 0xD0) return 1; }
     for (int i = 0; i < 2; i++) {
         if (a == f_dflag[i] + 0x10 || a == f_inv[i] + 0x44E || a == f_pedc[i] + 0x15D5 || (a >= f_wanted[i] + 0x5680 && a < f_wanted[i] + 0x5F80 + 3 * 0x2290) || a == f_score[i] || a == f_score[i] + 4 || a == f_rec[i] + 4 || a == f_attr[i] + 0x50) return 1;
     }
@@ -28,7 +30,7 @@ static int allowed(uint64_t a) { /* the only fields that may ever change */
     if (a >= f_rows && a < f_rows + 0x8B0 * 10 && ((a - f_rows) % 0x8B0 == 0x10 || (a - f_rows) % 0x8B0 == 0x12 || (a - f_rows) % 0x8B0 == 0x68 || (a - f_rows) % 0x8B0 == 0x70)) return 1;
     return a == f_law || a == f_mgr + 0x17C || a == f_mgr + 0x194 || a == BASE + 0xAF0C4C0 || a == BASE + 0xDC08A30 || a == BASE + 0xDC08A38;
 }
-static const char *const ALL[] = {"god", "ammo", "wanted", "profile", "stamina", "focus", "car", "fuel", "nitro", "unlock", "clock", "relation", "ignore", "onehit", "fast", "jump", "aim", "recoil", "rapid"};
+static const char *const ALL[] = {"god", "ammo", "wanted", "profile", "stamina", "focus", "car", "fuel", "nitro", "unlock", "clock", "relation", "ignore", "onehit", "fast", "jump", "aim", "recoil", "rapid", "fling", "launch"};
 #define NALL ((unsigned)(sizeof ALL / sizeof *ALL))
 static uint16_t g2(uint64_t a) { uint16_t v; memcpy(&v, f_at(a), 2); return v; }
 static uint64_t g8(uint64_t a) { uint64_t v; memcpy(&v, f_at(a), 8); return v; }
@@ -80,6 +82,7 @@ static void more(void) {
     fresh(); OK(!core_cash()); OK(g8(f_money[0]) == 20000 && g8(f_money[1]) == 743); s4(f_money[0], 45000); w = f_writes; OK(!core_cash()); OK(f_writes == w && g8(f_money[0]) == 45000); s4(f_box[0] + 16, 0); OK(HAS("\"cash\":0.0")); OK(core_cash() == -1); OK(HAS("pocket is empty")); s4(f_box[0] + 0x40, 1); OK(HAS("\"cash\":null")); OK(core_cash() == -1);
 }
 #include "more.c"
+#include "motion.c"
 int main(void) {
     f_run = 0; OK(HAS("\"state\":\"closed\"")); OK(core_switch("god", 1) == -1); OK(core_heal() == -1);
     f_run = 1; f_build(); f_clock += 1000; memset(f_at(BASE + 0xA2A8638), 0, 8); memset(f_at(BASE + 0xA2A8598), 0, 8); OK(HAS("\"state\":\"loading\""));
@@ -107,14 +110,14 @@ int main(void) {
     fresh(); f_sethp(0, 40.f); f_sethp(1, 99.f); OK(HAS("\"hp\":40.0")); OK(!core_heal()); OK(f_hp(0) > 249.f && f_hp(1) > 249.f); f_sethp(0, 0.f); OK(core_heal() == -1); OK(f_hp(0) == 0.f);
     /* refused writes: switches itself off */
     fresh(); f_refuse = 6; OK(core_switch("god", 1) == -1); OK(!core_any_on()); f_refuse = 0; OK(!core_switch("profile", 1)); f_refuse = 6; sf(f_score[0], -50.f); run(60000); OK(!core_any_on()); OK(HAS("switched off (code 6)")); f_refuse = 0;
-    more(); third();
+    more(); third(); motion_test();
     /* a new start of the game, and an unknown switch */
     fresh(); OK(!core_switch("god", 1)); OK(!core_switch("ammo", 1)); f_run = 0; run(500); OK(HAS("\"state\":\"closed\"")); f_run = 1; f_pid++; f_build(); f_clock += 1000; f_writes = 0; run(1500); OK(!core_any_on()); OK(HAS("started again")); OK(f_writes == 0); OK(core_switch("x", 1) == -2);
     /* every place written so far was one of the known fields; then the same on damaged memory: never a read of code, a write outside the pools, or a crash */
     fresh(); f_drive(2); for (unsigned i = 0; i < NALL; i++) OK(!core_switch(ALL[i], 1)); s4(f_wanted[0] + 0x5EFC, 5); f_sethp(0, 10.f); core_heal(); core_cash(); core_time(9); run(2000); for (unsigned i = 0; i < f_nlog && i < 4096; i++) OK(allowed(f_log[i])); OK(f_nlog > 5); OK(f_bad == 0);
     srand(7); unsigned stray = 0, all = 0;
     for (int r = 0; r < 1500; r++) {
-        fresh(); f_drive(r % 7 - 1); for (unsigned i = 0; i < NALL; i++) if (i < 4 || r % 3) core_switch(ALL[i], 1);
+        fresh(); f_drive(r % 7 - 1); if (r % 4 == 0) { f_alive(); f_run_ = 6.5f; f_drive(-1); if (r % 8) f_jump(); } if (r % 3 == 0) { f_fall(r % 3); f_hurt(r % 3, 10.f); f_kick(2, .1f); } for (unsigned i = 0; i < NALL; i++) if (i < 4 || r % 3) core_switch(ALL[i], 1);
         if (r % 5 == 1) core_spawn(); else if (r % 5 == 2) core_go(r % 12);
         for (int k = 0; k < 12; k++) {
             uint64_t a = rand() % 3 ? HEAP + ((unsigned)rand() % (3u << 20)) : (uint64_t[]){BASE + 0xDBF8000, BASE + 0xDC09288, BASE + 0xDC09298, BASE + 0xDC092B0, BASE + 0xE68C4DC, BASE + 0xE68C4E8, BASE + 0xE68C4F8, BASE + 0xC282B30, BASE + 0xCC90020, BASE + 0xDC08030, BASE + 0xDBF7FD0, BASE + 0xDBF7FE0, BASE + 0xE68C2B0, BASE + 0xE68C2C0, BASE + 0xE68C2A4}[rand() % 15];

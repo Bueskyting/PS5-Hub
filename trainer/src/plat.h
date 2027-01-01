@@ -9,5 +9,10 @@ int plat_alive(int pid);
 int plat_maps(int pid, struct region **r, unsigned *n); /* *r is replaced, the old one freed */
 int plat_read(int pid, uint64_t a, void *o, size_t n);
 int plat_write(int pid, uint64_t a, const void *v, size_t n, const uint8_t line[64]); /* 0 done, 9 the line changed meanwhile, other: refused */
+/* the same checks once, then several quick writes to that spot within the next few milliseconds */
+int plat_aim(int pid, uint64_t a, size_t n, const uint8_t line[64], uint64_t *spot);
+int plat_poke(uint64_t spot, const void *v, size_t n);
 unsigned plat_ms(void);
+uint64_t plat_us(void);
+void plat_nap(unsigned us);
 void plat_notify(const char *m);

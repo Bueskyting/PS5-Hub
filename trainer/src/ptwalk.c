@@ -227,15 +227,15 @@ int ptwalk_write(uint32_t pid, uint64_t va, const void *src, uint64_t len) {
     return PTWALK_OK;
 }
 
-/* gta6-trainer addition: a write of 1..8 bytes that stays inside one page and is
+/* gta6-trainer addition: a write of 1..16 bytes that stays inside one page and is
  * only made when
  *  - the page is mapped present, writable and user, and
  *  - `ref`, the bytes a normal debug read returned for the aligned 64-byte line that
  *    holds `va`, is what the translated physical line holds.
  * Returns 0 on success, >0 when refused before writing, <0 on a failed copy. */
-int ptwalk_write_checked(uint32_t pid, uint64_t va, const void *src, uint64_t len, const uint8_t *ref) {
+int ptwalk_aim(uint32_t pid, uint64_t va, uint64_t len, const uint8_t *ref, uint64_t *spot) {
     uint64_t line = va & ~63ULL, vmspace = 0, pair[2], e = 0, size; int lvl = -1; uint8_t now[64];
-    if ((int32_t)pid <= 0 || !src || !len || len > 8 || ((va + len - 1) & ~63ULL) != line) return 1;
+    if ((int32_t)pid <= 0 || !len || len > 16 || ((va + len - 1) & ~63ULL) != line) return 1;
     if (ptw_discover() != 1) return 2;
     intptr_t kproc = kernel_get_proc((pid_t)pid); if (!kproc) return 3;
     if (kernel_copyout((intptr_t)(kproc + KERNEL_OFFSET_PROC_P_VMSPACE), &vmspace, 8) || !vmspace) return 3;
@@ -249,5 +249,12 @@ int ptwalk_write_checked(uint32_t pid, uint64_t va, const void *src, uint64_t le
     if (phys + 64 > PTW_PHYS_BOUND) return 7;
     if (kernel_copyout((intptr_t)(g_ptw_dmap + phys), now, 64)) return 8;
     if (memcmp(now, ref, 64)) return 9;
-    return kernel_copyin(src, (intptr_t)(g_ptw_dmap + phys + (va - line)), len) ? -1 : 0;
+    *spot = g_ptw_dmap + phys + (va - line); return 0;
+}
+int ptwalk_poke(uint64_t spot, const void *src, uint64_t len) {
+    if (g_ptw_state != 1 || !src || !len || len > 16 || spot < g_ptw_dmap || spot - g_ptw_dmap + len > PTW_PHYS_BOUND || (spot & ~63ULL) != ((spot + len - 1) & ~63ULL)) return 1;
+    return kernel_copyin(src, (intptr_t)spot, len) ? -1 : 0;
+}
+int ptwalk_write_checked(uint32_t pid, uint64_t va, const void *src, uint64_t len, const uint8_t *ref) {
+    uint64_t spot; const int r = ptwalk_aim(pid, va, len, ref, &spot); return r ? r : ptwalk_poke(spot, src, len);
 }

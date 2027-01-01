@@ -86,7 +86,7 @@ int main(void) {
     unsigned last = plat_ms();
     for (int quit = 0; !quit;) {
         struct pollfd p = {s, POLLIN, 0};
-        const int k = poll(&p, 1, core_busy() ? 5 : core_any_on() ? 25 : 1000);
+        const int k = poll(&p, 1, core_pause());
         const unsigned now = plat_ms();
         if (now - last > 15000) { core_all_off("The console was asleep, so everything was switched off."); close(s); s = page_open(); last = now; if (s < 0) return 1; continue; }
         last = now;

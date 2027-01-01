@@ -1,7 +1,6 @@
 /* part of test.c: the switches of more.h, the random car and the places */
 #define G4(a) g4(a)
 static float mult(int i, int k) { return gf(f_dmg[i] + 0xE0 + 12 * k); }
-static float spd(int i, int s, int k) { return gf(f_run4[i] + 0x14 * s + 4 * k); }
 static uint8_t r8(uint8_t v, unsigned n) { n &= 7; return (uint8_t)(v << n | v >> ((8 - n) & 7)); }
 static uint8_t flagsof(int i, int pair) { const uint8_t *p = f_at(f_trick[i] + 0x108 + 2 * pair), k = r8(p[1], 7); return r8(r8((uint8_t)(p[0] ^ k), 4), (k & 3) + 1); }
 static int near(float a, float b) { return a > b - .01f && a < b + .01f; }
@@ -23,14 +22,10 @@ static void third(void) {
     fresh(); s4(f_wanted[0] + 0x10, 0x90000000u); OK(core_switch("ignore", 1) == -1); OK(!core_any_on()); OK(f_writes == 0);
     /* one-hit: what is done, not what is taken; the one who is not played any more gets his own back */
     fresh(); sf(f_dmg[0] + 0xE0 + 12 * 4, 1.25f); OK(!core_switch("onehit", 1)); for (int k = 0; k < 19; k++) OK(mult(0, k) == 100.f && gf(f_dmg[0] + 0xE4 + 12 * k) == 1.f); OK(mult(1, 3) == 1.f); w = f_writes; run(3000); OK(f_writes == w);
-    sf(f_dmg[0] + 0xE0, 1.5f); run(1000); OK(mult(0, 0) == 100.f); f_play(1); run(3000); OK(mult(1, 0) == 100.f && mult(0, 0) == 1.5f && mult(0, 4) == 1.25f && mult(0, 5) == 1.f); OK(!core_switch("onehit", 0)); for (int k = 0; k < 19; k++) OK(mult(1, k) == 1.f);
+    sf(f_dmg[0] + 0xE0, 1.5f); run(1000); OK(mult(0, 0) == 100.f); OK(gf(f_dmg[0] + 0xC) == 100.f); f_play(1); run(3000); OK(gf(f_dmg[0] + 0xC) == 1.f && gf(f_dmg[1] + 0xC) == 100.f); OK(mult(1, 0) == 100.f && mult(0, 0) == 1.5f && mult(0, 4) == 1.25f && mult(0, 5) == 1.f); OK(!core_switch("onehit", 0)); for (int k = 0; k < 19; k++) OK(mult(1, k) == 1.f);
     fresh(); s4(f_dmg[0] + 0x38, 77); OK(core_switch("onehit", 1) == -1); OK(f_writes == 0); fresh(); sf(f_dmg[0] + 0xE0 + 12 * 18, -3.f); OK(core_switch("onehit", 1) == -1); OK(f_writes == 0);
     fresh(); OK(!core_switch("onehit", 1)); f_refuse = 6; OK(core_switch("onehit", 0) == -1); f_refuse = 0; run(3000); for (int k = 0; k < 19; k++) OK(mult(0, k) == 1.f); /* could not be put back at once: later */
     fresh(); f_failone = 7; OK(core_switch("onehit", 1) == -1); for (int k = 0; k < 19; k++) OK(mult(0, k) == 1.f); /* one refused: all of it goes back */
-    /* running: only the two fast speeds, never above the limit, and the game's newest numbers come back */
-    fresh(); OK(!core_switch("fast", 1)); OK(near(spd(0, 0, 0), .65f) && near(spd(0, 0, 1), 1.81f) && near(spd(0, 0, 2), 7.2f) && near(spd(0, 0, 3), 17.4f) && near(spd(0, 1, 0), 1.66f) && near(spd(0, 1, 1), 2.26f) && near(spd(0, 1, 2), 16.68f) && near(spd(0, 1, 3), 20.f)); w = f_writes; run(2000); OK(f_writes == w);
-    sf(f_run4[0] + 0x14 + 8, 2.66f); sf(f_run4[0] + 0x14 + 12, 5.364f); run(100); OK(near(spd(0, 1, 2), 7.98f) && near(spd(0, 1, 3), 16.092f)); OK(!core_switch("fast", 0)); OK(near(spd(0, 1, 2), 2.66f) && near(spd(0, 1, 3), 5.364f) && near(spd(0, 0, 3), 5.8f));
-    fresh(); OK(!core_switch("fast", 1)); f_play(1); run(3000); OK(near(spd(0, 1, 3), 7.06f) && near(spd(1, 1, 3), 20.f)); s4(f_run4[1] + 16, 5); run(200); OK(!core_switch("fast", 0)); OK(near(spd(1, 1, 3), 7.06f));
     /* super jump: one bit, key and the other pair unchanged */
     fresh(); OK(flagsof(0, 0) == 0xFF && flagsof(0, 1) == 0xFF && flagsof(1, 1) == 0xFF); { const uint8_t k = *f_at(f_trick[0] + 0x10B); OK(!core_switch("jump", 1)); OK(flagsof(0, 1) == 0xF7 && flagsof(0, 0) == 0xFF && *f_at(f_trick[0] + 0x10B) == k); } w = f_writes; run(2000); OK(f_writes == w);
     f_play(1); run(3000); OK(flagsof(1, 1) == 0xF7); OK(!core_switch("jump", 0)); OK(flagsof(0, 1) == 0xFF && flagsof(1, 1) == 0xFF); fresh(); *f_at(f_trick[0] + 0x10A) ^= 0x81; if (flagsof(0, 1) < 0xF0) { OK(core_switch("jump", 1) == -1); OK(f_writes == 0); }

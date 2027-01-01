@@ -635,15 +635,20 @@
     if (checking || !again && Date.now() - checkedAt < 6e5) return;
     checking = true; say('updateNote', 'Asking the PS5 and GitHub…');
     call('updates').then(function (c) {
-      checking = false; checkedAt = c.ps5 ? Date.now() : 0; $('updateList').textContent = '';
-      say('updateNote', (c.ps5 ? '' : 'The PS5 doesn’t answer, so only the newest versions are shown. ') + 'Checked ' + day(Date.now() / 1000) + '.', c.ps5 ? '' : 'bad');
+      // The next full minute, because GitHub still refuses a few seconds before its time.
+      var why = c.until ? 'GitHub allows only so many checks an hour and answers again at ' + day(Math.ceil(c.until / 60) * 60).slice(-5) + '. Press Reload after that.' : c.problem;
+      var times = c.rows.filter(function (r) { return r.checked; }).map(function (r) { return r.checked; }), first = Math.min.apply(null, times), last = Math.max.apply(null, times);
+      var old = times.length > 0 && last < c.time, one = old && last - first < 600;
+      checking = false; checkedAt = c.ps5 && !why ? Date.now() : 0; $('updateList').textContent = '';
+      say('updateNote', (c.ps5 ? '' : 'The PS5 doesn’t answer, so only the newest versions are shown. ') + (why ? why + (one ? ' This is the result from ' + day(first) + '.' : old ? ' These are earlier results.' : '') : 'Checked ' + day(c.time) + '.'), c.ps5 && !c.problem ? '' : 'bad');
       var order = { newer: 0, unknown: 1, current: 2 };
       c.rows.sort(function (a, b) { return order[a.state] - order[b.state] || b.reports.length - a.reports.length; }).forEach(function (r) {
         var row = make('div', 'item'), about = make('div'), n = r.reports.length + r.more;
         about.append(make('strong', '', r.name));
         about.append(make('small', r.state === 'current' ? 'good' : '', r.state === 'current' ? 'Up to date: ' + r.installed
           : (r.installed ? 'You have ' + r.installed : 'Your version isn’t known') + (r.latest ? '. Newest: ' + r.latest + (r.out ? ' from ' + day(r.out).split(',')[0] : '') : '')));
-        if (r.state === 'newer' && !r.error) about.append(make('small', n ? 'bad' : '', n ? n + (n === 1 ? ' open problem report' : ' open problem reports') + ' since then mention ' + c.firmware + ':' : 'No open problem reports since then mention ' + c.firmware + '.'));
+        if (r.checked && r.checked < c.time && !one) about.append(make('small', '', 'Checked ' + day(r.checked)));
+        if (r.state === 'newer' && (r.reports_read || !r.error)) about.append(make('small', n ? 'bad' : '', !r.reports_read ? 'Problem reports weren’t checked.' : n ? n + (n === 1 ? ' open problem report' : ' open problem reports') + ' since then mention ' + c.firmware + ':' : 'No open problem reports since then mention ' + c.firmware + '.'));
         r.reports.forEach(function (p) { about.append(link(p.title, p.url)); });
         if (r.error) about.append(make('small', 'bad', r.error));
         row.append(about, button('Release notes', function () { call('openPage', { url: r.url }); })); $('updateList').append(row);

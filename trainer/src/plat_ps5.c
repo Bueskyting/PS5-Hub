@@ -19,6 +19,8 @@ int sceKernelGetAppInfo(pid_t, void *);
 
 void plat_notify(const char *m) { notify_t n; memset(&n, 0, sizeof n); snprintf(n.message, sizeof n.message, "%s", m); sceKernelSendNotificationRequest(0, &n, sizeof n, 0); }
 unsigned plat_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (unsigned)(t.tv_sec * 1000 + t.tv_nsec / 1000000); }
+uint64_t plat_us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u; }
+void plat_nap(unsigned us) { usleep(us); }
 int plat_alive(int pid) { return !kill(pid, 0); }
 static uint8_t *list(int *mib, size_t *sz) { /* the list can grow between the two calls */
     uint8_t *b; *sz = 0; if (sysctl(mib, 4, NULL, sz, NULL, 0) || !*sz) return NULL;
@@ -52,3 +54,5 @@ int plat_maps(int pid, struct region **r, unsigned *n) {
 }
 int plat_read(int pid, uint64_t a, void *o, size_t n) { return mdbg_copyout(pid, (intptr_t)a, o, n); }
 int plat_write(int pid, uint64_t a, const void *v, size_t n, const uint8_t line[64]) { return ptwalk_write_checked((uint32_t)pid, a, v, n, line); }
+int plat_aim(int pid, uint64_t a, size_t n, const uint8_t line[64], uint64_t *spot) { return ptwalk_aim((uint32_t)pid, a, n, line, spot); }
+int plat_poke(uint64_t spot, const void *v, size_t n) { return ptwalk_poke(spot, v, n); }

@@ -108,13 +108,17 @@ impl Config {
         serde_json::from_slice::<Config>(bytes).ok().filter(|c| c.check().is_ok())
     }
 
-    /// Writes a new file first, so a crash can't leave half a settings file.
     pub fn save(&self) -> Result<(), String> {
         self.check()?;
-        let (path, new) = (app_dir().join("settings.json"), app_dir().join("settings.json.new"));
-        let text = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
-        fs::write(&new, text).and_then(|_| fs::rename(&new, &path)).map_err(|e| format!("The settings couldn't be saved: {e}"))
+        write(&app_dir().join("settings.json"), self).map_err(|e| format!("The settings couldn't be saved: {e}"))
     }
+}
+
+/// Writes a new file first, so a crash can't leave half of one.
+pub fn write(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
+    let new = path.with_extension("json.new");
+    fs::write(&new, serde_json::to_vec_pretty(value)?)?;
+    fs::rename(&new, path)
 }
 
 pub fn app_dir() -> PathBuf {

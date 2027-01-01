@@ -344,7 +344,7 @@ pub mod tests {
 
     #[test]
     fn reads_what_the_server_says() {
-        assert_eq!(passive_port("227 Entering Passive Mode (192,168,0,174,195,80)."), Some(195 * 256 + 80));
+        assert_eq!(passive_port("227 Entering Passive Mode (192,168,1,50,195,80)."), Some(195 * 256 + 80));
         assert_eq!(passive_port("227 (1,2,3)"), None);
         let i = item("type=file;size=25481888;modify=20261226131550;UNIX.mode=0777; Tony Hawk's (v1.1); x.bin\r").unwrap();
         assert_eq!((i.name.as_str(), i.dir, i.size, i.time), ("Tony Hawk's (v1.1); x.bin", false, 25481888, 1798290950));

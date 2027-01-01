@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only -- part of core.c: police ignore you, one-hit kill, running, jumping, aiming, recoil,
+/* SPDX-License-Identifier: GPL-3.0-only -- part of core.c: police ignore you, one-hit kill, jumping, aiming, recoil,
  * rapid fire, a random car, places to go. Only data is changed, and all of it is put back when the switch goes off.
  * Moving cars is ported from dikeckaan/gta6-trainer (GPL-3.0). Layouts: letilav0/VISE and ACDevkit/Kerosene
  * with Gamen0ut's recoil notes (MIT); names: shyncf-source/gta6-runtime-hashes; places on the PS5 build were measured for this trainer. */
@@ -12,8 +12,7 @@
 #define K_DMG 0x20u
 #define VT_DMG 0xA0A70A0ull
 #define DMG_N 19
-#define K_RUN 0x2Cu
-#define VT_RUN 0xA0A7B70ull
+#define DMG_ARM 0x0Cu /* fists and feet, one number */
 #define K_TRICK 0x33u
 #define VT_TRICK 0xA0A7D20ull
 #define VT_TREC 0xA0A5810ull
@@ -127,31 +126,14 @@ static int ignore(int want) {
 
 /* ---- one-hit kill: how much the damage done counts, one number for each kind of damage ---- */
 static int onehit(int want) {
-    uint64_t c, r, own; float t[DMG_N * 3]; const float much = 100.f; int bad = 0; if (player()) return -1;
+    uint64_t c, r, own; float t[DMG_N * 3], arm; const float much = 100.f; int bad = 0; if (player()) return -1;
     if (!want) return give_back(SW_ONEHIT, 1);
-    if (!(c = component(g_p.ped, g_p.id, K_DMG, VT_DMG, 0x118)) || rd(c + 0x110, &r, 8) || !heap(r, 0xE0 + sizeof t) || rd(r + 0x38, &own, 8) || (own & ~15ull) != g_p.ped || rd(r + 0xE0, t, sizeof t)) return -1;
+    if (!(c = component(g_p.ped, g_p.id, K_DMG, VT_DMG, 0x118)) || rd(c + 0x110, &r, 8) || !heap(r, 0xE0 + sizeof t) || rd(r + 0x38, &own, 8) || (own & ~15ull) != g_p.ped || rd(r + 0xE0, t, sizeof t) || rd(r + DMG_ARM, &arm, 4) || !(arm >= 0.f && arm <= 1000.f)) return -1;
     for (int i = 0; i < DMG_N; i++) if (!(t[i * 3] >= 0.f && t[i * 3] <= 1000.f) || !(t[i * 3 + 1] >= 0.f && t[i * 3 + 1] <= 1000.f)) return -1;
     unseen(SW_ONEHIT);
     for (int i = 0; i < DMG_N; i++) { const Keep k = {.sw = SW_ONEHIT, .obj = c, .vt = VT_DMG, .own = g_p.ped, .sub = r, .via = 0x110, .at = r + 0xE0 + 12ull * (unsigned)i, .ours = bits(much)}; bad |= hold(&k, bits(t[i * 3])); }
+    const Keep a = {.sw = SW_ONEHIT, .obj = c, .vt = VT_DMG, .own = g_p.ped, .sub = r, .via = 0x110, .at = r + DMG_ARM, .ours = bits(much)}; bad |= hold(&a, bits(arm));
     return give_back(SW_ONEHIT, 0) | bad;
-}
-
-/* ---- running: the third and fourth of four speeds, in two sets. The game writes its own again with every change of pose ---- */
-#define RUN_MAX 20.f
-static int fast(int want) {
-    static const uint32_t SET[2] = {0x1424, 0x1438}; uint64_t c; int bad = 0; if (player()) return -1;
-    if (!want) return give_back(SW_FAST, 1);
-    if (!(c = component(g_p.ped, g_p.id, K_RUN, VT_RUN, 0x1450))) return -1;
-    unseen(SW_FAST);
-    for (int s = 0; s < 2; s++) {
-        float v[4]; uint32_t n; if (rd(c + SET[s], v, 16) || rd(c + SET[s] + 16, &n, 4) || n != 4) return -1;
-        for (int i = 2; i < 4; i++) {
-            const uint64_t at = c + SET[s] + 4u * (unsigned)i; Keep *o = kept(SW_FAST, at); if (o && o->obj == c && o->own == g_p.ped && o->ours == bits(v[i])) { o->seen = 1; continue; }
-            if (!(v[i] >= 0.3f && v[i] <= 12.f)) { bad = -1; continue; }
-            const float to = v[i] * 3.f > RUN_MAX ? RUN_MAX : v[i] * 3.f; const Keep k = {.sw = SW_FAST, .obj = c, .vt = VT_RUN, .own = g_p.ped, .at = at, .ours = bits(to)}; bad |= hold(&k, bits(v[i]));
-        }
-    }
-    return give_back(SW_FAST, 0) | bad;
 }
 
 /* ---- super jump: the game's own, one bit of a scrambled byte that is 0 when on. The upper half of that byte must stay all ones ---- */
@@ -205,10 +187,12 @@ static int aim(int want) {
     }
     return give_back(SW_AIM, 0) | bad;
 }
+static unsigned g_shotat; static int g_shotseen; /* when the last shot was */
 /* Rapid fire: after a shot the game counts down to the next one, from 0.44 s with a pistol. Only for the gun in the hand. */
 static int rapid(void) {
     uint64_t c; float v; const float none = 0.f; if (player() || !(c = component(g_p.ped, g_p.id, K_SHOT, VT_SHOT, SHOT_WAIT + 4)) || rd(c + SHOT_WAIT, &v, 4)) return -1;
-    return v > 0.005f && v <= 20.f && wr(c + SHOT_WAIT, &none, 4) < 0 ? -1 : 0;
+    if (!(v > 0.005f && v <= 20.f)) return 0;
+    g_shotat = plat_ms(); g_shotseen = 1; return wr(c + SHOT_WAIT, &none, 4) < 0 ? -1 : 0;
 }
 
 /* ---- no recoil. A gun's record names two recoil entries by number. All entries are in one list that nothing lasting points to, so it
@@ -299,8 +283,8 @@ static int recoil(int want) {
 
 /* ---- moving cars ---- */
 static float dot3(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-static int put3(uint64_t a, const float *v) { return wr(a, v, 8) | wr(a + 8, v + 2, 4); }
-static int put_place(uint64_t at, const float *p) { return wr(at, p, 8) | wr(at + 8, p + 2, 8); }
+static int put3(uint64_t a, const float *v) { return wr(a, v, 12); }
+static int put_place(uint64_t at, const float *p) { return wr(at, p, 16); }
 static void square(float *p, const float *w) { /* metres on the map to a place */
     int16_t s[2]; for (int i = 0; i < 2; i++) { s[i] = (int16_t)__builtin_floorf(w[i] / 32.f + 0.5f); p[i] = w[i] - 32.f * (float)s[i]; }
     p[2] = w[2]; memcpy(p + 3, s, 4);

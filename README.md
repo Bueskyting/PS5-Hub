@@ -136,13 +136,16 @@ It also works from your phone: open `http://` + your PS5's address + `:6172`.
 
 **Tried one by one in the game:** no damage, unlimited ammo, never wanted, police ignore you, best criminal profile, endless stamina, Dead Eye, no car damage, fuel, nitro, unlock cars, stop the clock, set the time, random car and drive to.
 
-**Runs, but not checked one by one:** run 3 times faster, super jump, rapid fire, super accuracy, no recoil, one-hit kill and best relationship.
+**Measured in the running game:** run 5 times faster (30 to 37 m/s), super jump (about 8 m high), people fly (from the first hit), cars and trucks fly (about 100 m in the open, less if they hit something), rapid fire and super accuracy.
+
+**Runs, but not checked one by one:** no recoil, one-hit kill, best relationship, and sending planes, helicopters or bikes flying.
 
 Good to know:
 
 - After a restart of the game or the PS5, start it again and turn your switches back on.
 - **Drive to** works only while you sit in a car.
 - **Random car** brings a parked car from nearby.
+- **People fly** and **Cars fly** send away whoever or whatever you punch or kick. People fly from the first hit, also when you shoot them. Your partner never does, but story characters can, so switch both off for missions.
 - **Rapid fire** works for guns in your hand, not for a jet's guns.
 - **Super accuracy** and **no recoil** change the kind of gun you hold, so enemies with the same gun get them too.
 - It changes only the game's data, never its program code. It can still crash the game, so save first.

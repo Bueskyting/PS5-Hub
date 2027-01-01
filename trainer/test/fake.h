@@ -28,3 +28,10 @@ void f_holds(int who, int gun); /* -1: nothing in the hand */
 extern uint64_t f_bare[BARES], f_binst[BARES];
 void f_give(int i); /* the game gives it a body where it stands */
 float f_get(uint64_t rec); void f_put(uint64_t at, uint64_t rec, float v);
+/* a character who moves (after f_alive), people who can be hurt, and dents in cars */
+extern int f_life, f_steps, f_mine, f_dive, f_hard, f_lift; extern float f_high; uint64_t f_cbody(int car); extern float f_cpos[CARS][3]; extern int f_pinned[CARS]; extern uint32_t f_links[CARS]; extern uint64_t f_link[CARS][8]; void f_make(int car, uint32_t n); void f_size(int car, float x, float y); extern uint64_t f_block[2]; extern float f_run_, f_wall, f_roof, f_floor, f_pos[3]; /* speed wanted; what is in the way */
+void f_alive(void); uint64_t f_now(void); void f_pass(unsigned us); void f_jump(void); int f_flying(void);
+#define OTHERS 3
+extern uint64_t f_other[OTHERS], f_oattr[OTHERS], f_orec[OTHERS], f_loose[OTHERS], f_limb[OTHERS][21], f_dent[CARS];
+extern uint64_t f_oblock[OTHERS]; extern float f_opos[OTHERS][3], f_owall, f_oroof; extern int f_osits[OTHERS]; /* those who stand */
+void f_fall(int i); void f_hurt(int i, float hp); void f_norecord(int i); void f_kick(int car, float much);

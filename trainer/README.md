@@ -6,11 +6,12 @@ It changes data only. The game's program code, which 14.00 to 14.42 lock, is nev
 
 | File | What it is |
 |---|---|
-| `src/core.c` | The trainer. `extra.h` holds stamina, cars, money, time and relationship; `more.h` holds weapons, speed, police, random car and places; `cars.h` holds car names |
+| `src/core.c` | The trainer. `extra.h` holds stamina, cars, money, time and relationship; `more.h` holds weapons, police, random car and places; `motion.h` holds running, jumping, and people and cars that fly; `cars.h` holds car names |
 | `src/plat_ps5.c`, `src/ptwalk.c` | The PS5 side |
 | `src/main.c`, `src/page.html`, `src/bg.webp` | The page. Without `bg.webp` it gets a plain background |
 | `test/run.sh` | Tests against a pretend game. Needs only gcc and python3 |
 | `test/web.sh` | The whole program with the pretend game, on port 6172 of your PC |
+| `test/trace.h` | For a try next to a loaded trainer: build with `-DPORT=6174 -include test/trace.h` and it writes down what `motion.h` does |
 | `test/dry.c` | The real program on the real game, but every change only goes to a file |
 | `build.sh` | Makes `gta6-trainer.elf` |
 

@@ -377,7 +377,7 @@ fn command(name: &str, args: Value, shared: &Shared, proxy: &EventLoopProxy<Mess
             jobs::run(&progress(proxy), |p| saves::back_up(&mut ftp, &config::place(&config.backups), &text("key"), p)).map(|folder| json!({ "folder": folder }))
         }
         "report" => report::make(&config.host, &config::place(&config.reports), &text("what")).map(|r| json!(r)),
-        "updates" => Ok(json!(updates::check(&config.host))),
+        "updates" => Ok(json!(updates::check(&config.host, &config::app_dir().join("updates.json")))),
         "setupLook" | "setup" => {
             let open = || ftp::Ftp::open(&config.host);
             let ps5 = setup::Ps5 { host: &config.host, manager: ps5::MANAGER, ftp: &open, web: &setup::web, pause: Duration::from_secs(2) };

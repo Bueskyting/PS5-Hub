@@ -82,9 +82,9 @@ static const char *g_state = "closed"; static char g_note[160];
 static int g_on[SW_COUNT]; static unsigned g_bad[SW_COUNT];
 static int g_undo[SW_COUNT]; /* could not be put back yet, for example while a save loads: tried again */
 static const char *const NAME[SW_COUNT] = {"god", "ammo", "wanted", "profile", "stamina", "focus", "car", "fuel", "nitro", "unlock", "clock", "relation",
-    "ignore", "onehit", "fast", "jump", "aim", "recoil", "rapid"};
+    "ignore", "onehit", "fast", "jump", "aim", "recoil", "rapid", "fling", "launch"};
 static const char *const TITLE[SW_COUNT] = {"No damage", "Unlimited ammo", "Never wanted", "Best criminal profile", "Endless stamina", "Dead Eye always full", "No car damage", "Fuel never runs out", "Bigger nitro", "Unlock nearby cars", "Stop the clock", "Best relationship",
-    "Police ignore you", "One-hit kill", "Run 3 times faster", "Super jump", "Super accuracy", "No recoil", "Rapid fire"};
+    "Police ignore you", "One-hit kill", "Run 5 times faster", "Super jump", "Super accuracy", "No recoil", "Rapid fire", "People fly", "Cars fly"};
 static unsigned g_writes, g_refused; static int g_rc;
 static float g_score[2]; static int g_scored[2];
 
@@ -114,7 +114,7 @@ static int same_player(void) {
 static int same_other(void) { uint32_t id; return g_q.ped && !rd(g_q.ped + 0x9C, &id, 4) && id == g_q.id; }
 /* 0 written, 1 written but the game changed it at once, -1 refused */
 static int wr(uint64_t a, const void *v, size_t n) {
-    uint8_t back[8], line[64]; const uint64_t at = a & ~63ull; const size_t in = 64 - (size_t)(a & 63);
+    uint8_t back[16], line[64]; const uint64_t at = a & ~63ull; const size_t in = 64 - (size_t)(a & 63);
     if (!n || n > sizeof back || !heap(at, 64) || (n > in && !heap(at + 64, 64)) || !same_player()) { g_rc = 100; g_refused++; return -1; }
     if (n > in) {
         int x = wr(a, v, in); if (x < 0) return -1;
@@ -168,6 +168,7 @@ static uint64_t dflag(Char *c) {
 }
 static void extra_forget(void);
 static void more_forget(void);
+static void motion_forget(void);
 static int clock_stopped(void);
 static void forget(void) { memset(&g_p, 0, sizeof g_p); memset(&g_q, 0, sizeof g_q); }
 static void off_quietly(void) { memset(g_on, 0, sizeof g_on); memset(g_bad, 0, sizeof g_bad); memset(g_undo, 0, sizeof g_undo); }
@@ -178,7 +179,7 @@ static int attach(void) {
     if (plat_find_game(&g_pid, &g_base)) { g_pid = 0; return -1; }
     if (g_pid != g_seen_pid) { /* a new start of the game: nothing stays on */
         if (core_any_on()) note("The game was started again, so everything was switched off.");
-        off_quietly(); extra_forget(); more_forget(); g_seen_pid = g_pid;
+        off_quietly(); extra_forget(); more_forget(); motion_forget(); g_seen_pid = g_pid;
     }
     g_state = "loading";
     if (plat_maps(g_pid, &g_r, &g_nr) || rd(g_base + A_FP1, &a, 8) || rd(g_base + A_FP2, &b, 8)) { g_pid = 0; return -1; }
@@ -388,6 +389,7 @@ static int profile(int want) {
 
 #include "extra.h"
 #include "more.h"
+#include "motion.h"
 
 /* ---- switches ---- */
 static int apply(int i, int want) {
@@ -398,10 +400,11 @@ static int apply(int i, int want) {
     case SW_CLOCK: return stop_clock(want);
     case SW_IGNORE: return ignore(want);
     case SW_ONEHIT: return onehit(want);
-    case SW_FAST: return fast(want);
     case SW_JUMP: return jump(want);
     case SW_AIM: return aim(want);
     case SW_RECOIL: return recoil(want);
+    case SW_FLING: return fling(want);
+    case SW_LAUNCH: return launch(want);
     default: break; /* the rest has nothing to put back */
     }
     if (!want) return 0;
@@ -414,6 +417,7 @@ static int apply(int i, int want) {
     case SW_NITRO: return nitro(1);
     case SW_UNLOCK: return unlock();
     case SW_RAPID: return rapid();
+    case SW_FAST: return player() ? -1 : 0; /* the work is done in motion() */
     default: return relation(1);
     }
 }
@@ -432,9 +436,11 @@ void core_all_off(const char *why) {
     for (int i = 0; i < SW_COUNT; i++) if (g_on[i]) { g_on[i] = 0; undo(i); }
     if (why) note("%s", why);
 }
+static int g_hot;
+int core_pause(void) { return g_hot ? g_beat + (uint64_t)(g_mo.every * 0.68e6f) > plat_us() + 3000 : core_busy() || g_on[SW_FAST] || g_on[SW_JUMP] ? 5 : core_any_on() ? 25 : 1000; }
 void core_tick(void) {
-    static unsigned last[SW_COUNT]; static const unsigned EVERY[SW_COUNT] = {100, 250, 50, 1000, 100, 200, 250, 500, 25, 300, 1000, 1000, 250, 500, 50, 250, 250, 25, 1}; const unsigned t = plat_ms();
-    move_step();
+    static unsigned last[SW_COUNT]; static const unsigned EVERY[SW_COUNT] = {100, 250, 50, 1000, 100, 200, 250, 500, 25, 300, 1000, 1000, 250, 500, 1000, 250, 250, 25, 1, 30, 30}; const unsigned t = plat_ms();
+    move_step(); g_hot = motion(); g_hot |= carry();
     for (int i = 0; i < SW_COUNT; i++) {
         if (!g_on[i] && g_undo[i] && t - last[i] >= 1000) { last[i] = t; if (!player() && g_undo[i]) undo(i); continue; }
         if (!g_on[i] || t - last[i] < EVERY[i]) continue;
