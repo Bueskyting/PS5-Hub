@@ -9,6 +9,7 @@ mod ftp;
 mod jobs;
 mod keys;
 mod moonlight;
+mod ps3;
 mod ps5;
 mod report;
 mod saves;
@@ -341,13 +342,14 @@ fn command(name: &str, args: Value, shared: &Shared, proxy: &EventLoopProxy<Mess
             }).collect::<Vec<_>>()))
         }
         "pick" => {
-            let dialog = rfd::FileDialog::new().set_title("Choose a PS1 or PS3 game").set_parent(&Hub(moonlight::hub()));
-            let picked = if args["file"] == true { dialog.add_filter("Disc images", &["iso", "chd", "pbp", "cue"]).pick_file() } else { dialog.pick_folder() };
+            let dialog = rfd::FileDialog::new().set_title("Choose a PS1, PS2 or PS3 game").set_parent(&Hub(moonlight::hub()));
+            let picked = if args["file"] == true { dialog.add_filter("Disc images and PS2 BIOS", &["iso", "chd", "pbp", "cue", "cso", "zso", "bin", "img"]).pick_file() } else { dialog.pick_folder() };
             Ok(json!(picked))
         }
         "upload" => {
             let (path, title) = (text("path"), text("title"));
             let game = upload::find(Path::new(&path)).0.into_iter().find(|g| g.path == Path::new(&path) && g.title == title).ok_or("The game’s files have changed on this PC. Add it again.")?;
+            let game = if game.either && args["ps2"] == true { game.for_ps2() } else { game };
             let free = ps5::space(&config.host).ok_or("The PS5’s free space can’t be read. Start File Manager from Payloads first.")?.free;
             let open = || ftp::Ftp::open(&config.host);
             jobs::run(&progress(proxy), |p| {
@@ -364,6 +366,8 @@ fn command(name: &str, args: Value, shared: &Shared, proxy: &EventLoopProxy<Mess
         "deleteLeftover" => jobs::run(&|_| (), |_| upload::delete_leftover(&mut ftp::Ftp::open(&config.host)?, &text("name"))).map(|_| Value::Null),
         "saves" => saves::list(&mut ftp::Ftp::open(&config.host)?, &config::place(&config.backups)).map(|s| json!(s)),
         "picture" => saves::picture(&mut ftp::Ftp::open(&config.host)?, &text("key")).map(|p| json!(p)),
+        "ps3" => ps3::look(&mut ftp::Ftp::open(&config.host)?).map(|p| json!(p)),
+        "ps3Picture" => ps3::picture(&mut ftp::Ftp::open(&config.host)?, &text("name")).map(|p| json!(p)),
         "backUp" => {
             // An open game may be writing to its save right now.
             if args["anyway"] != true {

@@ -10,12 +10,13 @@ const KEEP: usize = 5;
 const MOST: u64 = 2 << 20;
 const ERRORS: &str = "/system_data/priv/error/history";
 /// Folder on the PS5, folder in the report, endings to take, and how many of the newest files.
-const LOGS: [(&str, &str, &[&str], usize); 8] = [
+const LOGS: [(&str, &str, &[&str], usize); 9] = [
     ("/data", "kstuff", &["kstuff_p3.log"], 1),
     ("/data/nexHEN/logs", "nexHEN", &[".txt", ".log"], 6),
     ("/data/nexHEN/logs/previous", "nexHEN before the last start", &[".txt", ".log"], 6),
     ("/data/shadowmount", "ShadowMountPlus", &[".log", ".log.1"], 2),
     ("/data/PSXS5/logs", "PSXS5", &[".log", ".txt"], 3),
+    ("/data/PCSX2/logs", "PS5SX2", &["boot.log", "boot.1.log", "emulog.txt", "stderr.log"], 4),
     ("/data/homebrew/PPSA99303/rpcs3/logs", "PS5SX3", &["boot.log", "hang.log", "logger.log", "RPCS3.log"], 4),
     ("/data/homebrew/PPSA99303/rpcs3/logs/sessions", "PS5SX3 sessions", &[".log"], 3),
     ("/data/prosperosunshine", "ProsperoSunshine", &[".log", ".log.1", "stream_history.txt"], 5),

@@ -1,6 +1,6 @@
 # PS5 Hub
 
-One Windows app for the homebrew tools on your PS5. Open it, pick a tool, and it is there: payloads, files, saves, PS1 and PS3 games, a GTA 6 trainer, and the PS5's own screen with keyboard and mouse.
+One Windows app for the homebrew tools on your PS5. Open it, pick a tool, and it is there: payloads, files, saves, PS1, PS2 and PS3 games, a GTA 6 trainer, and the PS5's own screen with keyboard and mouse.
 
 ![The GTA 6 trainer inside PS5 Hub](pictures/trainer.png)
 
@@ -11,11 +11,11 @@ One Windows app for the homebrew tools on your PS5. Open it, pick a tool, and it
 | | |
 |---|---|
 | **Setup** | Puts the tools on your PS5 and lets them start by themselves. |
-| **Tools in one window** | Payload Manager, File Manager, Save Manager, PSXS5, Package Installer and the trainer. A green dot shows what is running. You can add your own by name and port. |
+| **Tools in one window** | Payload Manager, File Manager, Save Manager, PSXS5, PS5SX2, Package Installer and the trainer. A green dot shows what is running. You can add your own by name and port. |
 | **Play** | Shows the PS5's screen inside the hub at 1080p and 60 fps, with sound, keyboard and mouse. |
 | **GTA 6 keys** | Your own keys on foot and in a car. Caps Lock switches between the two. |
 | **GTA 6 Trainer** | No damage, unlimited ammo, never wanted and more, from your PC or phone. |
-| **Add games** | Drop a PS1 or PS3 game on the window. Every file is compared with the original. |
+| **Add games** | Drop a PS1, PS2 or PS3 game on the window. Every file is compared with the original. |
 | **Saves** | Keeps one checked backup of each save on your PC. |
 | **Payloads** | Starts what Payload Manager holds on the PS5. |
 | **Updates** | Shows which of your tools have a newer version. It doesn't install them. |
@@ -69,7 +69,7 @@ Setup downloads these tools from their own GitHub pages, checks each one against
 | Tool | What for |
 |---|---|
 | [nexHEN](https://github.com/ItsJokerZz/nexHEN) | Runs homebrew. Also gives the hub its file server (FTP). |
-| [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus) | Puts PSXS5, PS5SX3 and ProsperoSunshine on the home screen |
+| [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus) | Puts PSXS5, PS5SX2, PS5SX3 and ProsperoSunshine on the home screen |
 | [ps5-web-file-manager](https://github.com/owendswang/ps5-web-file-manager) | File Manager, and the free space in the hub |
 | [garlic-savemgr](https://github.com/earthonion/garlic-savemgr) | Save Manager |
 | `gta6-trainer.elf` and `controller-battery.elf` | This project's own two programs. The hub starts the battery one by itself. The trainer waits for you. |
@@ -157,9 +157,14 @@ Good to know:
 Drop a game's folder, a folder full of games, or a disc image on the window, then press **Copy to the PS5**.
 
 - **PS1** games go to [PSXS5](https://github.com/SynoPiia/PSXS5/releases). They need a `.cue` with its `.bin`, or a `.chd`, `.pbp` or `.iso`.
+- **PS2** games go to [PS5SX2](https://github.com/Swordpdf/PS5SX2/releases). They need an `.iso`, `.chd`, `.cso`, `.zso`, `.bin` or `.img`. PS5SX2 also needs a BIOS from your own PS2: a 4 MB `.bin` file that you can drop on the window too.
 - **PS3** games go to [PS5SX3](https://github.com/Swordpdf/PS5SX3/releases). They need a folder with `PS3_GAME` in it, or an `.iso`. An encrypted folder doesn't work, and an encrypted `.iso` needs its `.dkey` file next to it.
 
-Install the emulator first. If a copy is cut off, add the same game again and it goes on where it stopped.
+![The PS3 games](pictures/ps3.png)
+
+Install the emulator first. PS5SX2 has its settings page in the hub while it is open. PS5SX3 has no page, so the hub shows your PS3 games and whether the PS3 software is installed.
+
+If a copy is cut off, add the same game again and it goes on where it stopped.
 
 ## Saves
 
@@ -199,7 +204,7 @@ cargo test
 cargo build --release
 ```
 
-The program is then in `target\release\PS5-Hub.exe`. Five tests need a real PS5 and are left out. To run them, set `PS5_HOST` to its address and use `cargo test -- --ignored`.
+The program is then in `target\release\PS5-Hub.exe`. Six tests need a real PS5 and are left out. To run them, set `PS5_HOST` to its address and use `cargo test -- --ignored`.
 
 **The two PS5 programs**, on Linux or in WSL with clang 18, lld 18 and the [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk):
 

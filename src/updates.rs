@@ -36,7 +36,7 @@ const fn tool(name: &'static str, repo: &'static str, source: Source) -> Tool {
     Tool { name, repo, source }
 }
 
-const TOOLS: [Tool; 11] = [
+const TOOLS: [Tool; 12] = [
     tool("kstuff", "Fenix46/kstuff-ng-14.xx", Source::Program("/data/nexHEN/assets/services/kstuff.elf")),
     tool("nexHEN", "ItsJokerZz/nexHEN", Source::Text("/data/nexHEN/logs/shellui.txt", "[ShellUI] v")),
     tool("ElNino autoloader", "eymenhuda/elnino-autoloader", Source::Text("/user/app/ELNA00001/sce_sys/param.json", "Fork v")),
@@ -44,6 +44,7 @@ const TOOLS: [Tool; 11] = [
     tool("ShadowMountPlus", "drakmor/ShadowMountPlus", Source::Text("/data/shadowmount/debug.log", "ShadowMount+ v")),
     tool("ProsperoSunshine", "Darkatek7/ProsperoSunshine", Source::Text("/data/prosperosunshine/host_diag.log", "host version=")),
     tool("PSXS5 (PS1)", "SynoPiia/PSXS5", Source::Text("/data/PSXS5/logs/psxs5.log", "PSXS5 ")),
+    tool("PS5SX2 (PS2)", "Swordpdf/PS5SX2", Source::Text("/data/homebrew/PPSA99203/sce_sys/param.json", "\"masterVersion\": \"")),
     tool("PS5SX3 (PS3)", "Swordpdf/PS5SX3", Source::Text("/data/homebrew/PPSA99303/rpcs3/logs/boot.log", "PS5SX3 ")),
     tool("File Manager", "owendswang/ps5-web-file-manager", Source::Payload("ps5-web-file-manager")),
     tool("Save Manager", "earthonion/garlic-savemgr", Source::Payload("garlic-savemgr")),
@@ -53,6 +54,8 @@ const TOOLS: [Tool; 11] = [
 #[derive(Serialize, Deserialize, Clone, Default)]
 struct Release {
     tag_name: String,
+    #[serde(default, skip_serializing)]
+    name: Option<String>,
     published_at: Option<String>,
     #[serde(default)]
     prerelease: bool,
@@ -130,9 +133,12 @@ pub struct Check {
     rows: Vec<Row>,
 }
 
-/// "v2.0.8-sdk-src", "elnino-v1.0.5" and "1.0.5 (x)" without what isn't the version.
+/// "v2.0.8-sdk-src", "elnino-v1.0.5", "02.62" and "1.0.5 (x)" without what isn't the version.
 fn plain(version: &str) -> String {
-    version.trim_start_matches(|c: char| !c.is_ascii_digit()).split([' ', ',', '"', '(', ')']).next().unwrap_or_default().trim().to_lowercase()
+    let version = version.trim_start_matches(|c: char| !c.is_ascii_digit());
+    let short = version.trim_start_matches('0');
+    let version = if short.starts_with(|c: char| c.is_ascii_digit()) { short } else { version };
+    version.split([' ', ',', '"', '(', ')']).next().unwrap_or_default().trim().to_lowercase()
 }
 
 /// 1.17beta13b is [1, 17, 13]: enough to see whether one version is lower than another.
@@ -235,9 +241,18 @@ fn questions_left(api: &str) -> Result<(), Refusal> {
     }
 }
 
+/// PS5SX2's tags count builds, like "vk-285-355". The version is in the release's name.
+fn by_name(r: &mut Release) {
+    let version = r.name.as_deref().filter(|_| r.tag_name.starts_with("vk-")).and_then(|n| after(n, "PS5SX2 "));
+    if let Some(version) = version {
+        r.tag_name = version;
+    }
+}
+
 fn releases(api: &str, t: &Tool) -> Result<Vec<Release>, Refusal> {
     let answer = github(api, &format!("repos/{}/releases?per_page=30", t.repo))?;
     let mut all: Vec<Release> = serde_json::from_value(answer).map_err(|e| Refusal::Other(format!("GitHub’s answer can’t be read: {e}")))?;
+    all.iter_mut().for_each(by_name);
     if !matches!(t.source, Source::Program(_)) {
         all.iter_mut().for_each(|r| r.assets.clear());
     }
@@ -398,6 +413,15 @@ mod tests {
         assert_eq!(after("host version=1.0.0-rc.5 commit=4db", "host version=").as_deref(), Some("1.0.0-rc.5"));
         assert_eq!(after("Firmware 14.42, using /user", "Firmware ").as_deref(), Some("14.42"));
         assert_eq!((after("nothing", "x"), after("PSXS5 é", "PSXS5 ")), (None, None));
+        assert_eq!(after("  \"contentVersion\": \"02.620.000\",\n  \"masterVersion\": \"02.62\",", "\"masterVersion\": \"").as_deref(), Some("2.62"));
+        assert_eq!((plain("v0.1.6"), plain("02.60"), plain("0")), ("0.1.6".into(), "2.60".into(), "0".into()));
+        let named = |tag: &str, name: &str| {
+            let mut r: Release = serde_json::from_str(&format!(r#"{{"tag_name":"{tag}","name":"{name}"}}"#)).unwrap();
+            by_name(&mut r);
+            r.tag_name
+        };
+        assert_eq!((named("vk-285-355", "PS5SX2 2.62"), named("v1.0", "PS5SX2 9")), ("2.62".into(), "v1.0".into()));
+        assert!(!is_version(&named("vk-285-112", "PS5SX2 vk-285-112")));
     }
 
     #[test]

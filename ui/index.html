@@ -258,13 +258,21 @@
 
     <div id="upload" class="page" hidden><div>
       <h3>Add games</h3>
-      <p>Copies PS1 games to PSXS5 and PS3 games to PS5SX3, and compares every file with the original. Best while nothing is running on the PS5.</p>
+      <p>Copies PS1 games to PSXS5, PS2 games to PS5SX2 and PS3 games to PS5SX3, and compares every file with the original. A BIOS file from your own PS2 goes to PS5SX2 too. Best while nothing is running on the PS5.</p>
       <div class="drop"><strong>Drop a game here</strong>A game’s folder, a folder full of games, or a disc image.
         <div class="row"><button id="pickFolder" type="button">Choose a folder</button><button id="pickFile" type="button">Choose a disc image</button></div></div>
       <div class="note" id="uploadNote" role="status"></div>
       <div id="queue"></div>
       <div class="row" style="margin:20px 0"><button id="send" type="button" class="primary" hidden>Copy to the PS5</button></div>
       <div id="left"></div>
+    </div></div>
+
+    <div id="ps3" class="page" hidden><div>
+      <h3>PS3 games</h3>
+      <p>PS5SX3 has no page of its own, so its settings are only on the TV. Press Square on a game there to change them.</p>
+      <div class="note" id="ps3Note" role="status"></div>
+      <div class="list" id="ps3List"></div>
+      <div class="row"><button id="ps3Add" type="button" class="primary">Add a game</button><button id="ps3Saves" type="button">Back up saves</button></div>
     </div></div>
 
     <div id="saves" class="page" hidden><div>
@@ -337,13 +345,14 @@
   // Tools that Payload Manager can't start, by port.
   var HOW_TO_START = {
     8084: 'Start the PS5, turn on homebrew and wait for Payload Manager. If it is already open, check the PS5 address in Settings.',
+    8844: 'Open PS5SX2 on the PS5 and wait for its menu, then check again. Its settings are here while it is open.',
     8095: 'Open PSXS5 on the PS5 and turn on “Settings from your phone” in Settings > System, then check again.',
     9090: 'It comes with nexHEN. Turn on homebrew on the PS5 and wait for nexHEN to load, then check again.'
   };
   var CHECK_EVERY = 20000, BLOCKS = 15;
   // Our own trainer starts from its own screen. Its page shows only while it runs, and is read again when it comes back.
   var TRAINER = 6172, TRAINER_FILE = '/gta6-trainer.elf', away = false, missed = false, starting = false, startNote = '';
-  var info, config, view = 'tool', current = 0, up = {}, opened = {}, buttons = [], stream = 'off', streamText = '';
+  var info, config, view = 'tool', current = 0, up = {}, opened = {}, buttons = [], ps3Button, stream = 'off', streamText = '';
 
   function tool() { return config.tools[current]; }
   function toast(text) { $('toast').textContent = text; $('toast').hidden = !text; clearTimeout(toast.t); toast.t = setTimeout(function () { $('toast').hidden = true; }, 6000); }
@@ -360,11 +369,15 @@
   function drawMenu() {
     $('address').textContent = config.host; $('tools').textContent = '';
     buttons = config.tools.map(function (t, i) {
-      var b = make('button', 'tool'); b.type = 'button';
-      b.append(shape(i), make('span', 'name', t.name), make('span', 'port', t.port), make('span', 'dot'));
-      b.addEventListener('click', function () { openTool(i); });
-      $('tools').appendChild(b); return b;
+      var b = make('button', 'tool');
+      b.append(make('span', 'name', t.name), make('span', 'port', t.port), make('span', 'dot'));
+      b.addEventListener('click', function () { openTool(i); }); return b;
     });
+    // PS5SX3 has no port to open, only the hub's own list of its games. It goes after the other emulators.
+    var all = buttons.slice(), last = Math.max.apply(null, config.tools.map(function (t, i) { return t.port === 8095 || t.port === 8844 ? i : -1; }));
+    ps3Button = make('button', 'tool'); ps3Button.append(make('span', 'name', 'PS5SX3 (PS3)')); ps3Button.addEventListener('click', function () { openView('ps3'); });
+    all.splice(last < 0 ? all.length : last + 1, 0, ps3Button);
+    all.forEach(function (b, i) { b.type = 'button'; b.prepend(shape(i)); $('tools').appendChild(b); });
   }
 
   function showSpace(space) {
@@ -426,15 +439,16 @@
       b.lastChild.className = 'dot' + (s ? ' on' : ''); b.title = s === undefined ? 'Checking' : s ? 'Running' : 'Not running';
       b.setAttribute('aria-current', String(inTool && i === current));
     });
+    ps3Button.setAttribute('aria-current', String(view === 'ps3'));
     document.querySelectorAll('#views button').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.view === view)); });
-    $('title').textContent = inTool ? t.name : { welcome: 'First start', screen: 'PS5 screen', upload: 'Add games', saves: 'Saves', updates: 'Updates', report: 'Crash report', payloads: 'Payloads', keys: 'GTA 6 keys', setup: 'Setup', settings: 'Settings' }[view];
+    $('title').textContent = inTool ? t.name : { welcome: 'First start', screen: 'PS5 screen', ps3: 'PS5SX3 (PS3)', upload: 'Add games', saves: 'Saves', updates: 'Updates', report: 'Crash report', payloads: 'Payloads', keys: 'GTA 6 keys', setup: 'Setup', settings: 'Settings' }[view];
     $('status').textContent = view === 'screen' && stream === 'on' ? 'Ctrl+Alt+Shift and Z frees the mouse, X is full screen, Q stops' : !inTool ? '' : is === undefined ? 'Checking…' : is ? 'Running' : 'Not running';
-    $('reload').hidden = ['payloads', 'saves', 'updates', 'setup'].indexOf(view) < 0 && !inTool; $('reload').disabled = view === 'setup' && settingUp;
+    $('reload').hidden = ['payloads', 'ps3', 'saves', 'updates', 'setup'].indexOf(view) < 0 && !inTool; $('reload').disabled = view === 'setup' && settingUp;
     $('full').hidden = $('stop').hidden = view !== 'screen' || stream === 'off'; $('full').disabled = stream !== 'on';
     $('play').setAttribute('aria-current', String(view === 'screen')); $('play').textContent = stream === 'off' || view === 'screen' ? 'Play' : 'Back to the PS5';
     $('screen').classList.toggle('reading', stream === 'starting'); $('again').hidden = stream !== 'off';
     $('screenTitle').textContent = { off: 'The PS5’s screen is off', starting: 'Connecting to the PS5…', stuck: 'No picture yet', on: '' }[stream]; $('screenText').textContent = streamText;
-    ['welcome', 'screen', 'upload', 'saves', 'updates', 'report', 'payloads', 'keys', 'setup', 'settings'].forEach(function (v) { $(v).hidden = view !== v; });
+    ['welcome', 'screen', 'ps3', 'upload', 'saves', 'updates', 'report', 'payloads', 'keys', 'setup', 'settings'].forEach(function (v) { $(v).hidden = view !== v; });
     document.querySelector('nav').inert = view === 'welcome';
     $('reading').hidden = !inTool || open || is !== undefined; $('readTitle').textContent = 'Reading ' + t.name + '…';
     $('offline').hidden = !inTool || open || is !== false;
@@ -533,7 +547,7 @@
   });
 
   // Add games
-  var queue = [], sending = false;
+  var queue = [], sending = false, EMULATOR = { PS1: 'PSXS5', PS2: 'PS5SX2', PS3: 'PS5SX3' };
   function drawQueue() {
     $('queue').textContent = '';
     queue.forEach(function (g) {
@@ -542,6 +556,7 @@
       if (g.note) about.append(make('small', 'warn', g.note));
       if (g.said) about.append(make('small', g.done ? 'good' : 'bad', g.said));
       row.append(about);
+      if (g.either && !g.done && !sending) row.append(button(g.kind === 'PS1' ? 'It’s a PS2 game' : 'It’s a PS1 game', function () { g.kind = g.kind === 'PS1' ? 'PS2' : 'PS1'; drawQueue(); }));
       if (!sending) row.append(button('Remove', function () { queue = queue.filter(function (o) { return o !== g; }); drawQueue(); }));
       $('queue').append(row);
     });
@@ -571,8 +586,8 @@
     todo.reduce(function (before, g) {
       return before.then(function (go) {
         if (!go) return false;
-        return call('upload', { path: g.path, title: g.title }).then(function () {
-          g.done = true; good++; g.said = 'On the PS5, every file checked. Open ' + (g.kind === 'PS1' ? 'PSXS5' : 'PS5SX3') + ' to play it.'; drawQueue(); return true;
+        return call('upload', { path: g.path, title: g.title, ps2: g.kind === 'PS2' }).then(function () {
+          g.done = true; good++; g.said = 'On the PS5, every file checked. ' + (g.bios ? 'PS5SX2 uses it the next time it starts.' : 'Open ' + EMULATOR[g.kind] + ' to play it.'); drawQueue(); return true;
         }, function (e) { g.said = e; drawQueue(); return e.indexOf('Stopped') !== 0; });
       });
     }, Promise.resolve(true)).then(function () {
@@ -597,6 +612,32 @@
     }, function () { $('left').textContent = ''; });
   }
 
+  // PS3 games
+  var ps3Turn = 0;
+  function drawPs3() {
+    var turn = ++ps3Turn; say('ps3Note', 'Reading the games…');
+    call('ps3').then(function (p) {
+      if (turn !== ps3Turn) return;
+      say('ps3Note', !p.installed ? 'PS5SX3 isn’t on this PS5.' : !p.software ? 'Sony’s PS3 software is missing, so games can’t start. Install it in PS5SX3 on the TV.' : 'PS3 software ' + p.software + ' is installed.' + (p.games.length ? '' : ' There are no games in PS5SX3’s folder yet.'), p.installed && p.software ? '' : 'bad');
+      $('ps3List').textContent = ''; $('ps3Add').hidden = $('ps3Saves').hidden = !p.installed;
+      var pictures = p.games.map(function (g) {
+        var row = make('div', 'item'), pic = make('div', 'blank'), about = make('div');
+        about.append(make('strong', '', g.title), make('small', '', (g.image ? 'Disc image' : 'Folder') + ' · ' + size(g.size))); row.append(pic, about); $('ps3List').append(row); return [g.name, pic];
+      });
+      showPictures(pictures, 'ps3Picture', function (name) { return { name: name }; }, function () { return turn === ps3Turn && view === 'ps3'; });
+    }, function (e) { if (turn === ps3Turn) { say('ps3Note', e, 'bad'); $('ps3List').textContent = ''; } });
+  }
+  // One after the other, so the PS5's file server isn't flooded.
+  function showPictures(pictures, cmd, args, wanted) {
+    pictures.reduce(function (before, p) {
+      return before.then(function () { return wanted() ? call(cmd, args(p[0])) : null; }).then(function (data) {
+        if (data) { var img = make('img'); img.alt = ''; img.src = data; p[1].replaceWith(img); }
+      }, function () {});
+    }, Promise.resolve());
+  }
+  $('ps3Add').addEventListener('click', function () { openView('upload'); });
+  $('ps3Saves').addEventListener('click', function () { openView('saves'); });
+
   // Saves
   var savesTurn = 0;
   function drawSaves() {
@@ -619,12 +660,7 @@
         });
         row.append(pic, about, b); $('saveList').append(row); pictures.push([s.key, pic]);
       });
-      // One after the other, so the PS5's file server isn't flooded.
-      pictures.reduce(function (before, p) {
-        return before.then(function () { return turn !== savesTurn || view !== 'saves' ? null : call('picture', { key: p[0] }); }).then(function (data) {
-          if (data) { var img = make('img'); img.alt = ''; img.src = data; p[1].replaceWith(img); }
-        }, function () {});
-      }, Promise.resolve());
+      showPictures(pictures, 'picture', function (key) { return { key: key }; }, function () { return turn === savesTurn && view === 'saves'; });
     }, function (e) { if (turn === savesTurn) { say('saveNote', e, 'bad'); $('saveList').textContent = ''; } });
   }
   $('openBackups').addEventListener('click', function () { folder('backups', '', 'saveNote'); });
@@ -812,13 +848,12 @@
     call('save', { config: c }).then(function () { config = c; up = {}; drawMenu(); document.querySelector('[data-view=setup]').click(); checkAll(); }, function (e) { $('firstError').textContent = e; });
   });
   $('add').addEventListener('click', function () { addEntry('', '').focus(); });
-  document.querySelectorAll('#views button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      if (stopWaiting) stopWaiting();
-      view = b.dataset.view; render();
-      if (view === 'payloads') drawPayloads(); else if (view === 'upload') drawLeft(); else if (view === 'saves') drawSaves(); else if (view === 'updates') drawUpdates(false); else if (view === 'setup') lookAtSetup(); else if (view === 'report') $('what').focus(); else if (view === 'keys') { $('carKeys').checked = config.car_keys; $('instant').checked = config.instant_driving; if (!changed) drawKeys(); } else { fillForm(config); $('version').textContent = 'PS5 Hub ' + info.version; }
-    });
-  });
+  document.querySelectorAll('#views button').forEach(function (b) { b.addEventListener('click', function () { openView(b.dataset.view); }); });
+  function openView(name) {
+    if (stopWaiting) stopWaiting();
+    view = name; render();
+    if (view === 'payloads') drawPayloads(); else if (view === 'ps3') drawPs3(); else if (view === 'upload') drawLeft(); else if (view === 'saves') drawSaves(); else if (view === 'updates') drawUpdates(false); else if (view === 'setup') lookAtSetup(); else if (view === 'report') $('what').focus(); else if (view === 'keys') { $('carKeys').checked = config.car_keys; $('instant').checked = config.instant_driving; if (!changed) drawKeys(); } else { fillForm(config); $('version').textContent = 'PS5 Hub ' + info.version; }
+  }
   // The PS5's screen. The picture is Moonlight's, which the program lays over the stage.
   function play() {
     if (stopWaiting) stopWaiting();
@@ -838,6 +873,7 @@
   $('reload').addEventListener('click', function () {
     if (view === 'payloads') { drawPayloads(); return; }
     if (view === 'saves') { drawSaves(); return; }
+    if (view === 'ps3') { drawPs3(); return; }
     if (view === 'updates') { drawUpdates(true); return; }
     if (view === 'setup') { lookAtSetup(); return; }
     if (opened[tool().port]) tell('reload', { port: tool().port }); else delete up[tool().port];

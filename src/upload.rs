@@ -1,4 +1,4 @@
-//! PS1 and PS3 games from this PC to the folders of PSXS5 and PS5SX3.
+//! PS1, PS2 and PS3 games from this PC to the folders of PSXS5, PS5SX2 and PS5SX3, and a BIOS for PS5SX2.
 //! A game is copied to a folder of its own first, read back and compared, and only then moved to the others, so an
 //! emulator never sees half a game.
 use crate::ftp::Ftp;
@@ -13,12 +13,18 @@ const STAGE: &str = "/data/ps5-hub-upload";
 /// Space to leave free on the PS5.
 const SPARE: u64 = 3_000_000_000;
 const DISCS: [&str; 8] = ["cue", "chd", "pbp", "iso", "img", "mdf", "ccd", "m3u"];
+/// PS5SX2's folder, which comes with it.
+const PS2: &str = "/data/PCSX2";
+/// A CD holds less, so a bigger image isn't a PS1 game.
+const CD: u64 = 1_000_000_000;
 const JUNK: [&str; 3] = ["thumbs.db", "desktop.ini", ".ds_store"];
 
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     #[serde(rename = "PS1")]
     Ps1,
+    #[serde(rename = "PS2")]
+    Ps2,
     #[serde(rename = "PS3")]
     Ps3,
 }
@@ -27,6 +33,7 @@ impl Kind {
     fn folder(self) -> &'static str {
         match self {
             Kind::Ps1 => "/data/PSXS5/games",
+            Kind::Ps2 => "/data/PCSX2/games",
             Kind::Ps3 => "/data/homebrew/PPSA99303/rpcs3/games",
         }
     }
@@ -34,6 +41,7 @@ impl Kind {
     fn emulator(self) -> &'static str {
         match self {
             Kind::Ps1 => "PSXS5",
+            Kind::Ps2 => "PS5SX2",
             Kind::Ps3 => "PS5SX3",
         }
     }
@@ -54,9 +62,13 @@ pub struct Game {
     pub note: String,
     /// The game's own folder or disc image, to find it again.
     pub path: PathBuf,
+    /// A PS2 BIOS, not a game.
+    pub bios: bool,
+    /// A CD in a .chd doesn't show whether it's for PS1 or PS2, so the player can say.
+    pub either: bool,
     #[serde(skip)]
     files: Vec<File>,
-    /// A PS3 disc image goes straight into the games folder, without one of its own.
+    /// A PS2 or PS3 disc image goes straight into the games folder, without one of its own.
     #[serde(skip)]
     bare: bool,
 }
@@ -66,7 +78,17 @@ impl Game {
         if title.trim().is_empty() || title.contains(['/', '\\']) || title.starts_with('.') {
             return Err("This folder's name can't be used for a game. Rename it first.".into());
         }
-        Ok(Game { kind, title, size: files.iter().map(|f| f.size).sum(), note, path: path.into(), files, bare })
+        Ok(Game { kind, title, size: files.iter().map(|f| f.size).sum(), note, path: path.into(), bios: false, either: false, files, bare })
+    }
+
+    /// The player says it's a PS2 game.
+    pub fn for_ps2(self) -> Game {
+        Game { kind: Kind::Ps2, bare: self.files.len() == 1, ..self }
+    }
+
+    /// Where it goes on the PS5.
+    fn home(&self) -> &'static str {
+        if self.bios { "/data/PCSX2/bios" } else { self.kind.folder() }
     }
 
     /// What the game is called in the emulator's folder.
@@ -88,7 +110,7 @@ pub fn find(path: &Path) -> (Vec<Game>, Vec<String>) {
         search(path, true, &mut found);
         if found.0.is_empty() && found.1.is_empty() {
             let shown = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-            found.1.push(format!("“{shown}” doesn’t look like a PS1 or PS3 game. A PS1 game is a folder with a .cue and .bin (or .chd, .pbp, .iso), a PS3 game a folder with PS3_GAME in it, or an .iso."));
+            found.1.push(format!("“{shown}” doesn’t look like a PS1, PS2 or PS3 game. A PS1 game is a folder with a .cue and .bin (or .chd, .pbp, .iso), a PS2 game an .iso, .chd, .cso or .zso, a PS3 game a folder with PS3_GAME in it, or an .iso."));
         }
     }
     found
@@ -120,16 +142,21 @@ fn search(path: &Path, deep: bool, found: &mut Found) {
     // What a .cue names belongs to it, and isn't a game of its own.
     let cues = list.iter().filter(|(n, _, dir)| !dir && ending(n) == "cue");
     let parts: Vec<String> = cues.filter_map(|(_, p, _)| parts(p).ok()).flat_map(|(names, _)| names).collect();
-    let discs: Vec<_> = list.iter().filter(|(n, _, dir)| !dir && DISCS.contains(&ending(n).as_str()) && !parts.contains(n)).collect();
-    let (ps3, ps1): (Vec<_>, Vec<_>) = discs.into_iter().partition(|(n, p, _)| ending(n) == "iso" && is_ps3(p));
+    let loose = list.iter().filter(|(n, _, dir)| !dir && !parts.contains(n));
+    let (ps2, other): (Vec<_>, Vec<_>) = loose.map(|f| (f, ps2_file(&f.1))).partition(|(_, game)| game.is_some());
+    let lone_bin = other.iter().any(|((n, ..), _)| ending(n) == "bin");
+    // A list of PS2 discs isn't for PS5SX2, which finds them by itself.
+    let discs = other.into_iter().map(|(f, _)| f).filter(|(n, ..)| DISCS.contains(&ending(n).as_str()) && (ps2.is_empty() || ending(n) != "m3u"));
+    let (ps3, ps1): (Vec<_>, Vec<_>) = discs.partition(|(n, p, _)| ending(n) == "iso" && is_ps3(p));
     let alike = ps1.iter().all(|(n, ..)| without_disc(n) == without_disc(&ps1[0].0));
-    if !ps1.is_empty() && (ps1.iter().any(|(n, ..)| ending(n) == "m3u") || alike && ps3.is_empty() && inside.0.is_empty()) {
+    if !ps1.is_empty() && (ps1.iter().any(|(n, ..)| ending(n) == "m3u") || alike && ps2.is_empty() && ps3.is_empty() && inside.0.is_empty()) {
         return keep(found, ps1_folder(path).map_err(|e| format!("{shown}: {e}")));
     }
-    if ps1.is_empty() && ps3.is_empty() && inside.0.is_empty() && list.iter().any(|(n, _, dir)| !dir && ending(n) == "bin") {
+    if ps1.is_empty() && ps2.is_empty() && ps3.is_empty() && inside.0.is_empty() && lone_bin {
         found.1.push(format!("{shown}: this PS1 game has a .bin but no .cue file, which the emulator needs."));
     }
     ps1.into_iter().chain(ps3).for_each(|(_, disc, _)| keep(found, one_file(disc)));
+    ps2.into_iter().filter_map(|(_, game)| game).for_each(|game| keep(found, game));
     found.0.append(&mut inside.0);
     found.1.append(&mut inside.1);
 }
@@ -214,10 +241,101 @@ fn ps1_folder(path: &Path) -> Result<Game, String> {
     }
     let mut files = vec![];
     collect(path, "", &mut files)?;
-    Game::new(Kind::Ps1, path, title(path)?, files, false, note)
+    let mut discs = files.iter().filter(|f| DISCS.contains(&ending(&f.to).as_str()));
+    let either = discs.all(|f| ending(&f.to) == "chd");
+    Ok(Game { either, ..Game::new(Kind::Ps1, path, title(path)?, files, false, note)? })
+}
+
+/// A PS2 game or BIOS. Only a look inside tells its files from others.
+fn ps2_file(path: &Path) -> Option<Result<Game, String>> {
+    let name = path.file_name()?.to_str()?;
+    let stem = |name: &str| name.rsplit_once('.').map_or(name, |(t, _)| t).to_string();
+    let game = |title, image: &Path, to: &str, note: &str| Game::new(Kind::Ps2, path, title, vec![file(image, to.into())?], true, note.into());
+    let image = |title, image: &Path, to: &str, note: &str| match boot(image)? {
+        text if text.is_empty() => Some(Err(format!("“{to}” is incomplete: the file ends before the disc does. Make or copy it again."))),
+        text => text.windows(5).any(|w| w.eq_ignore_ascii_case(b"BOOT2")).then(|| game(title, image, to, note)),
+    };
+    match ending(name).as_str() {
+        // PS5SX2 reads the image itself, and no .cue.
+        "cue" => {
+            let (images, _) = parts(path).ok()?;
+            let first = images.first()?;
+            let note = if images.len() > 1 { "Only the first track is copied, because PS5SX2 reads one file per game. Music from the disc may be missing." } else { "" };
+            image(stem(first), &path.with_file_name(first), first, note)
+        }
+        "iso" | "img" => image(stem(name), path, name, ""),
+        "bin" => match bios(path) {
+            Some(title) => Some(game(title, path, name, "").map(|g| Game { bios: true, ..g })),
+            None => image(stem(name), path, name, ""),
+        },
+        "chd" => is_dvd(path).then(|| game(stem(name), path, name, "")),
+        "cso" | "zso" => {
+            let mut mark = [0; 4];
+            let known = fs::File::open(path).and_then(|mut f| f.read_exact(&mut mark)).is_ok() && [b"CISO", b"ZISO"].contains(&&mark);
+            known.then(|| game(stem(name), path, name, ""))
+        }
+        _ => None,
+    }
+}
+
+/// SYSTEM.CNF from a disc image; empty if the disc lists it and the file ends before it.
+/// On a PS2 disc it names the program to start as BOOT2, on a PS1 disc as BOOT.
+fn boot(path: &Path) -> Option<Vec<u8>> {
+    let mut image = fs::File::open(path).ok()?;
+    let number = |b: &[u8], at: usize| u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
+    // Bytes per sector, and where the data starts in it: a plain image, then the two kinds of raw ones.
+    [(2048, 0), (2352, 24), (2352, 16)].into_iter().find_map(|(sector, skip)| {
+        let mut read = |first: u32, size: u32| {
+            let mut data = vec![];
+            for n in 0..size.div_ceil(2048) as u64 {
+                let mut part = [0; 2048];
+                image.seek(SeekFrom::Start((first as u64 + n) * sector + skip)).ok()?;
+                image.read_exact(&mut part).ok()?;
+                data.extend(part);
+            }
+            Some(data)
+        };
+        let volume = read(16, 2048).filter(|v| &v[1..6] == b"CD001")?;
+        let folder = read(number(&volume, 158), number(&volume, 166).min(1 << 18))?;
+        // The name is 33 bytes into its entry.
+        let entry = folder.windows(10).position(|w| w.eq_ignore_ascii_case(b"SYSTEM.CNF"))?.checked_sub(33)?;
+        Some(read(number(&folder, entry + 2), number(&folder, entry + 10).clamp(1, 2048)).unwrap_or_default())
+    })
+}
+
+/// A .chd says how big its disc is, and how big a sector: 2048 bytes on a DVD, 2448 on a CD.
+fn is_dvd(path: &Path) -> bool {
+    let mut head = [0; 64];
+    let read = fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok();
+    let number = |at: usize, size: usize| head[at..at + size].iter().fold(0u64, |n, b| n << 8 | *b as u64);
+    read && &head[..8] == b"MComprHD" && number(12, 4) == 5 && (number(60, 4) == 2048 || number(32, 8) > CD)
+}
+
+/// What a PS2 BIOS is called here. It has its version, region and date as text, such as 0200EC20040614.
+fn bios(path: &Path) -> Option<String> {
+    if fs::metadata(path).ok()?.len() != 4 << 20 {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    bytes.windows(6).position(|w| w == b"ROMDIR")?;
+    let digits = |b: &[u8]| b.iter().all(u8::is_ascii_digit);
+    let text = bytes.windows(14).find(|w| digits(&w[..4]) && w[4..6].iter().all(u8::is_ascii_uppercase) && digits(&w[6..]))?;
+    let region = match text[4] {
+        b'A' => "USA",
+        b'E' => "Europe",
+        b'J' => "Japan",
+        b'H' => "Asia",
+        b'C' => "China",
+        _ => "other region",
+    };
+    let version = std::str::from_utf8(&text[..4]).ok()?;
+    Some(format!("PS2 BIOS ({region}, v{}.{})", version[..2].trim_start_matches('0'), &version[2..]))
 }
 
 fn one_file(path: &Path) -> Result<Game, String> {
+    if let Some(game) = ps2_file(path) {
+        return game;
+    }
     let name = path.file_name().and_then(|n| n.to_str()).ok_or("This file’s name can’t be used on the PS5.")?;
     let title = name.rsplit_once('.').map(|(t, _)| t).unwrap_or(name).to_string();
     let mut files = vec![file(path, name.into())?];
@@ -241,9 +359,10 @@ fn one_file(path: &Path) -> Result<Game, String> {
             }
             Game::new(Kind::Ps1, path, title, files, false, note)
         }
-        "chd" | "pbp" | "iso" => Game::new(Kind::Ps1, path, title, files, false, String::new()),
+        "iso" if files[0].size > CD => Err(format!("“{name}” is too big for a PS1 game, and isn’t a PS2 or PS3 disc.")),
+        end @ ("chd" | "pbp" | "iso") => Ok(Game { either: end == "chd", ..Game::new(Kind::Ps1, path, title, files, false, String::new())? }),
         "bin" | "img" | "mdf" | "ccd" | "m3u" => Err(format!("“{name}” is one part of a game. Give the game its own folder and drop that.")),
-        _ => Err(format!("“{name}” isn’t a PS1 or PS3 game.")),
+        _ => Err(format!("“{name}” isn’t a PS1, PS2 or PS3 game.")),
     }
 }
 
@@ -289,7 +408,11 @@ fn gb(bytes: u64) -> String {
 /// Copies one game. `free` is the PS5's free space.
 pub fn send(open: &dyn Fn() -> Result<Ftp, String>, free: u64, game: &Game, p: &mut Progress) -> Result<(), String> {
     let mut ftp = open()?;
-    let (home, stage) = (game.kind.folder(), game.stage());
+    let (home, stage) = (game.home(), game.stage());
+    if game.kind == Kind::Ps2 {
+        ftp.list(PS2)?.ok_or(format!("PS5SX2 isn’t set up on the PS5 yet: the folder {PS2} is missing."))?;
+        ftp.make_folder(home)?;
+    }
     vacant(&mut ftp, game, home)?;
     // What an earlier try left behind doesn't need to go again; the check below reads it like the rest.
     let staged: HashMap<String, u64> = ftp.tree(&stage)?.into_iter().map(|i| (i.name, i.size)).collect();
@@ -504,6 +627,103 @@ mod tests {
             assert_eq!((again.len(), &again[0].path, names(&again[0])), (1, &g.path, names(&g)));
         }
         fs::remove_dir_all(pc).unwrap();
+    }
+
+    /// A small disc image with SYSTEM.CNF on it, in sectors of `size` bytes whose data starts at `skip`.
+    fn disc(boot: &str, size: usize, skip: usize) -> Vec<u8> {
+        let mut image = vec![0; size * 22];
+        let mut put = |sector: usize, at: usize, bytes: &[u8]| image[sector * size + skip + at..][..bytes.len()].copy_from_slice(bytes);
+        put(16, 0, b"\x01CD001");
+        put(16, 158, &20u32.to_le_bytes());
+        put(16, 166, &2048u32.to_le_bytes());
+        put(20, 68 + 2, &21u32.to_le_bytes());
+        put(20, 68 + 10, &(boot.len() as u32).to_le_bytes());
+        put(20, 68 + 33, b"SYSTEM.CNF;1");
+        put(21, 0, boot.as_bytes());
+        image
+    }
+
+    fn chd(sector: u32, size: u64) -> Vec<u8> {
+        let mut head = b"MComprHD\0\0\0\x7c\0\0\0\x05".to_vec();
+        head.resize(124, 0);
+        head[32..40].copy_from_slice(&size.to_be_bytes());
+        head[60..64].copy_from_slice(&sector.to_be_bytes());
+        head
+    }
+
+    fn bios_file(text: &[u8]) -> Vec<u8> {
+        let mut b = vec![0; 4 << 20];
+        b[0x2700..0x2706].copy_from_slice(b"ROMDIR");
+        b[0x3000..0x3000 + text.len()].copy_from_slice(text);
+        b
+    }
+
+    #[test]
+    fn tells_ps2_games_from_ps1_and_ps3() {
+        let pc = folder("ps2-pc");
+        let (ps2, ps1) = ("BOOT2 = cdrom0:\\SLUS_209.73;1", "BOOT = cdrom:\\SLUS_000.01;1");
+        let mut ps3 = vec![7; 0x900];
+        ps3[0x800..0x80c].copy_from_slice(b"PlayStation3");
+        write(&pc, &[
+            ("emu/Champions.iso", &disc(ps2, 2048, 0)), ("emu/us.bin", &bios_file(b"0200AC20040614")), ("emu/eu.bin", &bios_file(b"0220EC20060905")),
+            ("emu/us.mec", b"1"), ("emu/us.nvm", b"1"),
+            ("one.iso", &disc(ps1, 2048, 0)), ("three.iso", &ps3), ("raw.bin", &disc(ps2, 2352, 24)), ("raw1.img", &disc(ps2, 2352, 16)),
+            ("cd/Game.cue", b"FILE \"Game (Track 1).bin\" BINARY\nFILE \"Game (Track 2).bin\" BINARY"), ("cd/Game (Track 1).bin", &disc(ps2, 2352, 24)), ("cd/Game (Track 2).bin", b"music"),
+            ("old/Old.cue", b"FILE \"Old.bin\" BINARY"), ("old/Old.bin", &disc(ps1, 2352, 24)),
+            ("dvd.chd", &chd(2048, 1 << 30)), ("big.chd", &chd(2448, 4 << 30)), ("cd.chd", &chd(2448, 600 << 20)),
+            ("a.cso", b"CISO...."), ("b.zso", b"ZISO...."), ("c.cso", b"junk"), ("half.bin", &[0; 1000]), ("other.bin", &bios_file(b"nothing")),
+            ("all/A.iso", &disc(ps2, 2048, 0)), ("all/B.chd", &chd(2048, 1 << 30)), ("all/C.iso", &disc(ps1, 2048, 0)), ("all/D.iso", &ps3), ("all/E/PS3_GAME/PARAM.SFO", b"\0PSF"), ("all/E/PS3_GAME/USRDIR/EBOOT.BIN", b"SCE"),
+            ("two/G (Disc 1).iso", &disc(ps2, 2048, 0)), ("two/G (Disc 2).iso", &disc(ps2, 2048, 0)), ("two/G.m3u", b"x"),
+        ]);
+        let seen = |p: &str| {
+            let (games, wrong) = find(&pc.join(p));
+            for g in &games {
+                let again = find(&g.path).0; // as when it's copied
+                assert!(again.iter().any(|a| a.path == g.path && a.title == g.title && names(a) == names(g)), "{}", g.title);
+            }
+            let all: Vec<_> = games.iter().map(|g| format!("{:?} {}{}", g.kind, g.title, if g.either { "?" } else { "" })).collect();
+            (all.join(", "), wrong.len())
+        };
+        assert_eq!(seen("emu"), ("Ps2 Champions, Ps2 PS2 BIOS (Europe, v2.20), Ps2 PS2 BIOS (USA, v2.00)".into(), 0));
+        for (path, game) in [("one.iso", "Ps1 one"), ("three.iso", "Ps3 three"), ("raw.bin", "Ps2 raw"), ("raw1.img", "Ps2 raw1"), ("cd", "Ps2 Game (Track 1)"), ("old", "Ps1 old"), ("dvd.chd", "Ps2 dvd"), ("big.chd", "Ps2 big"), ("cd.chd", "Ps1 cd?"), ("a.cso", "Ps2 a"), ("b.zso", "Ps2 b")] {
+            assert_eq!(seen(path), (game.into(), 0), "{path}");
+        }
+        for path in ["c.cso", "half.bin", "other.bin"] {
+            assert_eq!(seen(path), (String::new(), 1), "{path}");
+        }
+        assert_eq!(seen("all"), ("Ps1 C, Ps3 D, Ps2 A, Ps2 B, Ps3 E".into(), 0));
+        assert_eq!(seen("two"), ("Ps2 G (Disc 1), Ps2 G (Disc 2)".into(), 0));
+        // A file that stops before the disc does is neither a PS1 nor a PS2 game.
+        write(&pc, &[("cut.iso", &disc(ps2, 2048, 0)[..21 * 2048]), ("cut/cut.iso", &disc(ps1, 2048, 0)[..21 * 2048 + 99])]);
+        for path in ["cut.iso", "cut"] {
+            let (games, wrong) = find(&pc.join(path));
+            assert!(games.is_empty() && wrong.len() == 1 && wrong[0].contains("“cut.iso” is incomplete"), "{wrong:?}");
+        }
+        let track = find(&pc.join("cd")).0.remove(0);
+        assert!(names(&track) == ["Game (Track 1).bin"] && track.note.contains("first track"));
+        fs::remove_dir_all(pc).unwrap();
+    }
+
+    #[test]
+    fn copies_ps2_games_and_bios() {
+        let (pc, ps5) = (folder("ps2-send-pc"), folder("ps2-send-ps5"));
+        let (game, bios) = (disc("BOOT2 = x", 2048, 0), bios_file(b"0200AC20040614"));
+        write(&pc, &[("G.iso", &game), ("us.bin", &bios), ("cd.chd", &chd(2448, 600 << 20))]);
+        let port = server(&ps5);
+        let open = || Ok(open_test(port));
+        let found = |name: &str| find(&pc.join(name)).0.remove(0);
+        assert!(send(&open, u64::MAX, &found("G.iso"), &mut quiet()).unwrap_err().contains("PS5SX2 isn’t set up"));
+        fs::create_dir_all(ps5.join("data/PCSX2")).unwrap();
+        for name in ["G.iso", "us.bin"] {
+            send(&open, u64::MAX, &found(name), &mut quiet()).unwrap();
+            assert!(send(&open, u64::MAX, &found(name), &mut quiet()).unwrap_err().contains("already on the PS5"));
+        }
+        send(&open, u64::MAX, &found("cd.chd").for_ps2(), &mut quiet()).unwrap();
+        let there = |name: &str| fs::read(ps5.join("data/PCSX2").join(name)).unwrap();
+        assert!(there("games/G.iso") == game && there("bios/us.bin") == bios && there("games/cd.chd").len() == 124);
+        assert!(!ps5.join("data/ps5-hub-upload").exists() && !ps5.join("data/PSXS5").exists());
+        fs::remove_dir_all(pc).unwrap();
+        fs::remove_dir_all(ps5).unwrap();
     }
 
     #[test]

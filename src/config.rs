@@ -26,6 +26,8 @@ pub struct Config {
     pub bitrate_mbps: u32,
     /// Say so when a controller's battery is down to this many percent. 0: never.
     pub battery_warning: u8,
+    /// Whether PS5SX2's page was put in `tools` once. Settings from before the hub knew PS2 games don't have this.
+    pub ps2_tool: bool,
     /// Start in full screen instead of inside the hub.
     pub start_full_screen: bool,
     pub car_keys: bool,
@@ -35,6 +37,10 @@ pub struct Config {
     pub car_layout: Vec<Bind>,
     /// GTA 6 keys for walking, as last seen: the PS5 has them too, except those that press two buttons. Empty before that.
     pub foot_layout: Vec<Bind>,
+}
+
+fn ps2() -> Tool {
+    Tool { name: "PS5SX2 (PS2)".into(), port: 8844 }
 }
 
 impl Default for Config {
@@ -47,6 +53,7 @@ impl Default for Config {
                 tool("File Manager", 8888),
                 tool("Save Manager", 8082),
                 tool("PSXS5 (PS1)", 8095),
+                ps2(),
                 tool("Package Installer", 9090),
                 tool("GTA 6 Trainer", ps5::TRAINER),
             ],
@@ -55,6 +62,7 @@ impl Default for Config {
             reports: "Crash reports".into(),
             bitrate_mbps: 40,
             battery_warning: 20,
+            ps2_tool: true,
             start_full_screen: false,
             car_keys: true,
             instant_driving: true,
@@ -105,7 +113,13 @@ impl Config {
 
     fn read(bytes: &[u8]) -> Option<Config> {
         let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes); // Notepad's mark
-        serde_json::from_slice::<Config>(bytes).ok().filter(|c| c.check().is_ok())
+        let given: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        let mut config: Config = serde_json::from_value(given.clone()).ok()?;
+        if given["tools"].is_array() && given["ps2_tool"].is_null() && !config.tools.iter().any(|t| t.port == ps2().port) {
+            let after = config.tools.iter().position(|t| t.port == 8095).map_or(config.tools.len(), |i| i + 1);
+            config.tools.insert(after, ps2());
+        }
+        config.check().is_ok().then_some(config)
     }
 
     pub fn save(&self) -> Result<(), String> {
@@ -153,7 +167,16 @@ mod tests {
     #[test]
     fn settings_from_an_older_version_get_new_defaults() {
         let old: Config = serde_json::from_str(r#"{"host":"10.0.0.5"}"#).unwrap();
-        assert_eq!((old.host.as_str(), old.bitrate_mbps, old.battery_warning, old.tools.len()), ("10.0.0.5", 40, 20, 6));
+        assert_eq!((old.host.as_str(), old.bitrate_mbps, old.battery_warning, old.tools.len()), ("10.0.0.5", 40, 20, 7));
+    }
+
+    #[test]
+    fn ps2_joins_the_list_once() {
+        let ports = |text: &str| Config::read(text.as_bytes()).unwrap().tools.iter().map(|t| t.port).collect::<Vec<_>>();
+        let list = r#""host":"10.0.0.5","tools":[{"name":"PSXS5","port":8095},{"name":"File Manager","port":8888}]"#;
+        assert_eq!(ports(&format!("{{{list}}}")), [8095, 8844, 8888]);
+        assert_eq!(ports(&format!("{{{list},\"ps2_tool\":true}}")), [8095, 8888]); // removed by the player
+        assert_eq!(ports(r#"{"host":"10.0.0.5","tools":[{"name":"My PS2","port":8844}]}"#), [8844]);
     }
 
     #[test]

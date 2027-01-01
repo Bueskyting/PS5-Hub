@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const PS1: &str = "/data/PSXS5/saves";
+/// The first two cards are here, and those made in PS5SX2's settings in `memcards`.
+const PS2: &str = "/data/PCSX2";
 const PS3: &str = "/data/homebrew/PPSA99303/rpcs3/dev_hdd0/home/00000001/savedata";
 const NOTE: &str = "backup.json";
 const CHANGED: &str = "The save changed during the copy, so the backup before is kept. Close the game and try again.";
@@ -86,6 +88,17 @@ pub fn list(ftp: &mut Ftp, backups: &Path) -> Result<Vec<Save>, String> {
     if !cards.is_empty() {
         saves.push(save("PS1".into(), "PS1 memory cards".into(), "PS1", cards, None));
     }
+    let mut cards = vec![];
+    for folder in [PS2.to_string(), format!("{PS2}/memcards")] {
+        for i in ftp.list(&folder)?.unwrap_or_default().into_iter().filter(|i| i.name.to_lowercase().ends_with(".ps2")) {
+            let name = format!("{folder}/{}", i.name);
+            // A card can also be a folder with the saves in it.
+            if i.dir { cards.extend(whole(ftp, &name)?) } else { cards.push(Item { name, ..i }) }
+        }
+    }
+    if !cards.is_empty() {
+        saves.push(save("PS2".into(), "PS2 memory cards".into(), "PS2", cards, None));
+    }
     let mut games: HashMap<String, Vec<String>> = HashMap::new();
     for folder in ftp.list(PS3)?.unwrap_or_default().into_iter().filter(|f| f.dir) {
         let game = folder.name.get(..9).filter(|g| is_title(g)).unwrap_or(&folder.name).to_string();
@@ -113,7 +126,7 @@ pub fn list(ftp: &mut Ftp, backups: &Path) -> Result<Vec<Save>, String> {
     Ok(saves)
 }
 
-fn small(ftp: &mut Ftp, path: &str) -> Option<Vec<u8>> {
+pub fn small(ftp: &mut Ftp, path: &str) -> Option<Vec<u8>> {
     let (folder, name) = path.rsplit_once('/')?;
     ftp.list(folder).ok()??.iter().find(|i| i.name == name)?;
     ftp.end_of(path, 0, 0).ok()
@@ -131,7 +144,7 @@ fn title(ftp: &mut Ftp, id: &str) -> Option<String> {
 }
 
 /// TITLE in a PARAM.SFO, the small table PS3 and PS4 keep names in.
-fn sfo_title(b: &[u8]) -> Option<String> {
+pub fn sfo_title(b: &[u8]) -> Option<String> {
     let int = |at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?) as usize);
     let short = |at: usize| Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?) as usize);
     if !b.starts_with(b"\0PSF") {
@@ -152,7 +165,12 @@ fn sfo_title(b: &[u8]) -> Option<String> {
 /// The save's picture, to tell games apart whose name the PS5 doesn't know any more.
 pub fn picture(ftp: &mut Ftp, key: &str) -> Result<Option<String>, String> {
     let Some(icon) = ICONS.lock().unwrap().iter().find(|(k, _)| k == key).map(|(_, path)| path.clone()) else { return Ok(None) };
-    Ok(Some(format!("data:image/png;base64,{}", base64(&ftp.end_of(&icon, 0, 0)?))))
+    png(ftp, &icon).map(Some)
+}
+
+/// A picture on the PS5, as the page takes it.
+pub fn png(ftp: &mut Ftp, path: &str) -> Result<String, String> {
+    Ok(format!("data:image/png;base64,{}", base64(&ftp.end_of(path, 0, 0)?)))
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -280,12 +298,12 @@ fn copy(ftp: &mut Ftp, save: &Save, to: &Path, p: &mut Progress) -> Result<(), S
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::ftp::tests::{folder, open_test, server};
     use crate::jobs::tests::quiet;
 
-    fn sfo(title: &str) -> Vec<u8> {
+    pub fn sfo(title: &str) -> Vec<u8> {
         let mut b = b"\0PSF\x01\x01\0\0".to_vec();
         let keys = b"CATEGORY\0TITLE\0\0";
         let value = [title.as_bytes(), b"\0\0\0"].concat();
@@ -302,7 +320,7 @@ mod tests {
         [b, keys.to_vec(), b"SD\0\0".to_vec(), value].concat()
     }
 
-    fn write(root: &Path, files: &[(&str, &[u8])]) {
+    pub fn write(root: &Path, files: &[(&str, &[u8])]) {
         for (name, bytes) in files {
             let path = root.join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -335,6 +353,10 @@ mod tests {
             (&format!("{home}/savedata/CUSA00002/sdimg_B"), b"four"),
             ("user/appmeta/PPSA00001/param.json", br#"{"localizedParameters":{"defaultLanguage":"en-US","en-US":{"titleName":"Game: One"}}}"#),
             ("data/PSXS5/saves/sub/card.mcd", b"card"),
+            ("data/PCSX2/Mcd001.ps2", b"one"),
+            ("data/PCSX2/gs.ini", b"not a card"),
+            ("data/PCSX2/memcards/Big.ps2", b"two"),
+            ("data/PCSX2/memcards/Folder.ps2/BASLUS-20973/save", b"three"),
             (&format!("{}/BLUS30464-A/PARAM.SFO", &PS3[1..]), &sfo("Skate 3")),
             (&format!("{}/BLUS30464-B/DATA", &PS3[1..]), b"data"),
         ]);
@@ -343,7 +365,7 @@ mod tests {
         let all = list(&mut ftp, &pc).unwrap();
         let mut seen: Vec<_> = all.iter().map(|s| (s.key.as_str(), s.name.as_str(), s.files.len(), s.backup)).collect();
         seen.sort();
-        assert_eq!(seen, [("PS1", "PS1 memory cards", 1, None), ("PS3/BLUS30464", "Skate 3", 2, None), ("PS4/1aaaaaaa/CUSA00002", "CUSA00002", 1, None), ("PS5/1aaaaaaa/PPSA00001", "Game: One", 2, None)]);
+        assert_eq!(seen, [("PS1", "PS1 memory cards", 1, None), ("PS2", "PS2 memory cards", 3, None), ("PS3/BLUS30464", "Skate 3", 2, None), ("PS4/1aaaaaaa/CUSA00002", "CUSA00002", 1, None), ("PS5/1aaaaaaa/PPSA00001", "Game: One", 2, None)]);
         let key = "PS5/1aaaaaaa/PPSA00001";
         assert_eq!(picture(&mut ftp, key).unwrap().as_deref(), Some("data:image/png;base64,cG5n"));
         assert_eq!(picture(&mut ftp, "PS1").unwrap(), None);
