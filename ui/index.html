@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>PS5 Hub</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --shell: #232327; --ink: #f0efeb; --ink-soft: #b5b4af;
+    --screen: #0d0f17; --glass: #181b27; --edge: #30354a; --text: #eceef5; --muted: #a3a9bd;
+    --triangle: #35c2a0; --circle: #f0616d; --cross: #7d9ff0; --square: #e58bbd; --led: #3fe08f;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; background: var(--shell); color: var(--ink); font: 16px/1.45 Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid #a9c0fa; outline-offset: 2px; }
+
+  /* Console buttons: raised plastic that sinks when pressed. */
+  button { cursor: pointer; border: 1px solid #4d4d56; border-radius: 999px; padding: 8px 18px; background: linear-gradient(#3b3b42, #2c2c32); box-shadow: 0 2px 0 #101012, inset 0 1px 0 #55555f; }
+  button:hover { background: linear-gradient(#47474f, #36363d); }
+  button:active { transform: translateY(2px); box-shadow: inset 0 1px 3px #000a; }
+
+  nav { width: 284px; flex: none; display: flex; flex-direction: column; padding: 16px 16px 14px; overflow-y: auto; user-select: none; }
+  .brand { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 4px; }
+  nav h1 { font-size: 23px; line-height: 1.2; font-weight: 700; margin: 0; white-space: nowrap; }
+  #space { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 4px 12px; color: var(--ink-soft); font-size: 14px; }
+  #address { overflow-wrap: anywhere; }
+  #pads { display: flex; gap: 10px; white-space: nowrap; }
+  .pad { display: inline-flex; align-items: center; gap: 8px; }
+  .cell { position: relative; width: 26px; height: 13px; border: 1.5px solid var(--ink-soft); border-radius: 3px; padding: 1.5px; }
+  .cell::after { content: ""; position: absolute; right: -4.5px; top: 2.5px; width: 2.5px; height: 5px; border-radius: 0 1px 1px 0; background: var(--ink-soft); }
+  .cell i { display: block; height: 100%; min-width: 2px; border-radius: 1px; background: var(--led); }
+  .pad.low { color: #ff9aa2; } .pad.low .cell i { background: var(--circle); }
+
+  /* An original memory card had 15 blocks. */
+  #card { display: grid; grid-template-columns: repeat(15, 1fr); gap: 3px; padding: 8px; margin-bottom: 14px; border-radius: 6px; background: #111114; box-shadow: inset 0 2px 4px #000c, 0 1px 0 #3d3d44; }
+  #card i { height: 14px; border-radius: 2px; background: #3a3a42; }
+  #card i.used { background: var(--cross); }
+
+  #tools, #views { display: flex; flex-direction: column; gap: 7px; }
+  .tool { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; text-align: left; border-radius: 10px; padding: 6px 10px; }
+  .tool svg { width: 32px; height: 32px; flex: none; border-radius: 50%; background: #17171a; box-shadow: inset 0 2px 3px #ffffff2e, 0 1px 1px #0006; }
+  .tool .name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  .tool .port { color: var(--ink-soft); font-size: 13px; }
+  /* The open tool lights up in the original console grey. */
+  .tool[aria-current="true"], .tool[aria-current="true"]:hover { background: linear-gradient(#dddcd7, #bdbcb6); color: #26262a; border-color: #8b8a84; box-shadow: inset 0 1px 0 #f3f2ee, 0 2px 0 #101012; }
+  .tool[aria-current="true"] .port { color: #4a4945; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 2px solid #8a8992; }
+  .dot.on { background: var(--led); border-color: var(--led); }
+  .tool[aria-current="true"] .dot { border-color: #6b6a64; }
+  .tool[aria-current="true"] .dot.on { background: #118450; border-color: #118450; }
+
+  /* The ribbed vents on the lid. */
+  .spacer { flex: 1; min-height: 16px; margin: 14px 4px; background: repeating-linear-gradient(#121214 0 2px, #3d3d44 2px 3px, transparent 3px 10px); }
+  #views { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #views button { min-height: 40px; border-radius: 10px; padding: 6px 8px; font-size: 15px; }
+  #views button:last-child { grid-column: 1 / -1; }
+  #views button[aria-current="true"] { background: linear-gradient(#dddcd7, #bdbcb6); color: #26262a; border-color: #8b8a84; }
+  #play { width: 100%; min-height: 50px; margin-bottom: 14px; border-color: var(--cross); background: var(--cross); color: #0b1020; font-size: 18px; font-weight: 700; box-shadow: 0 3px 0 #101012; }
+  #play:hover { background: #9bb6f6; }
+
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 12px 12px 0; }
+  header { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 4px 4px 14px 8px; }
+  header h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; font-weight: 700; }
+  #status { color: var(--ink-soft); font-size: 14px; font-weight: 400; margin-left: 10px; }
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 9px; border: 6px solid #08080a; background: var(--screen); color: var(--text); box-shadow: 0 1px 0 #3d3d44; }
+  .page { position: absolute; inset: 0; overflow: auto; padding: 40px; background: radial-gradient(90% 80% at 100% 100%, #26305c, transparent 70%), var(--screen); }
+  .page > div, .page > form { max-width: 760px; }
+  .page h3 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; }
+  .page p { color: var(--muted); margin: 0 0 24px; max-width: 58ch; }
+  .page button { border-color: var(--edge); background: var(--glass); box-shadow: 0 2px 0 #05060a; }
+  .page button:hover { background: #242a3d; }
+  .page button.primary { border-color: var(--cross); background: var(--cross); color: #0b1020; font-weight: 700; }
+  .page button.primary:hover { background: #9bb6f6; }
+  .page :focus-visible { outline-color: #fff; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* PS1 discs were black underneath. */
+  .disc { width: 132px; height: 132px; margin-bottom: 28px; border-radius: 50%;
+    background: radial-gradient(circle, var(--screen) 0 10%, #565b70 10.5% 12%, #20222c 12.5% 19%, #0000 19.5%), conic-gradient(#08080c, #3b3f55 8%, #08080c 18%, #08080c 46%, #4a3a5c 56%, #08080c 66%, #08080c);
+    box-shadow: 0 0 0 1px #3a3e52, 0 14px 30px #0009; }
+  .reading .disc { animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+
+  label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+  input { width: 100%; min-height: 44px; background: #0a0b12; border: 1px solid #596080; border-radius: 8px; padding: 8px 12px; }
+  .entry { display: grid; grid-template-columns: 1fr 100px auto; gap: 8px; margin-bottom: 8px; }
+  .field { margin-bottom: 24px; }
+  #error { color: #ff9aa3; min-height: 24px; margin: 12px 0; }
+  select { font: inherit; color: inherit; min-height: 44px; background: #0a0b12; border: 1px solid #596080; border-radius: 8px; padding: 8px 10px; }
+  input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--cross); }
+  .tick { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 16px; margin-bottom: 24px; }
+  .list { border-top: 1px solid var(--edge); margin-bottom: 24px; }
+  .payload { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--edge); }
+  .payload > div { flex: 1; min-width: 0; }
+  .payload small { color: var(--muted); font-size: 14px; }
+  .payload .on { color: var(--led); }
+  /* The key screen fills the window: two layouts side by side, each in two columns. */
+  #keys { padding: 18px 26px 16px; }
+  #keyForm { height: 100%; max-width: none; display: flex; flex-direction: column; gap: 14px; }
+  .bar { display: flex; align-items: center; gap: 10px 24px; flex-wrap: wrap; }
+  .bar p, .bar .tick, .bar .note { margin: 0 !important; }
+  .bar p { flex: 1 1 420px; max-width: none; font-size: 15px; }
+  .bar .note { flex: 1 1 260px; min-height: 0; }
+  #layouts { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  #layouts section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  #layouts h4 { margin: 0 0 6px; }
+  #layouts h4 small { color: var(--muted); font-size: 14px; font-weight: 400; margin-left: 8px; }
+  .acts { flex: 1; min-height: 0; max-height: 760px; display: grid; grid-auto-flow: column; grid-template: repeat(14, minmax(0, 1fr)) / 1fr 1fr; column-gap: 24px; }
+  .act { display: flex; align-items: center; gap: 8px; min-width: 0; border-bottom: 1px solid #232839; }
+  .act i { width: 38px; flex: none; color: var(--muted); font-style: normal; font-size: 12px; white-space: nowrap; }
+  .act span { flex: 1; min-width: 0; font-size: 14px; line-height: 1.12; max-height: 3.4em; overflow: hidden; }
+  .chip { position: relative; flex: none; }
+  .page .act button { min-width: 30px; height: 28px; padding: 0 8px; border-radius: 6px; font-size: 13px; line-height: 1; white-space: nowrap; box-shadow: none; }
+  .page .act .key { background: #0a0b12; border-color: #596080; }
+  .page .act .key:hover { border-color: var(--cross); }
+  .page .act .key.waiting { border-color: var(--cross); color: var(--cross); }
+  .page .act .plus { min-width: 26px; padding: 0; color: var(--muted); background: none; border-style: dashed; }
+  .page .act .x { position: absolute; top: -7px; right: -7px; min-width: 16px; width: 16px; height: 16px; padding: 0; border-radius: 50%; font-size: 11px; background: #4a2630; border-color: #8a4452; opacity: 0; }
+  .chip:hover .x, .chip:focus-within .x { opacity: 1; }
+  @media (max-width: 1700px) {
+    #layouts { gap: 22px; }
+    .acts { column-gap: 14px; }
+    .act { gap: 4px; }
+    .act i { width: 32px; font-size: 11px; }
+    .act span { font-size: 12.5px; }
+    .page .act button { min-width: 26px; padding: 0 6px; font-size: 12px; }
+    .page .act .plus { min-width: 22px; }
+  }
+  @media (max-width: 1240px), (max-height: 720px) {
+    #layouts { overflow: auto; align-content: start; gap: 24px; }
+    .acts { max-height: none; grid-auto-flow: row; grid-template: none / 1fr; grid-auto-rows: 38px; }
+  }
+  @media (max-width: 960px) { #layouts { grid-template-columns: 1fr; } }
+  .page h4 { font-size: 18px; margin: 32px 0 8px; }
+  .page .good { color: var(--led); }
+  .page .bad { color: #ff9aa3; }
+  .note { min-height: 24px; margin: 12px 0 !important; }
+  #toast { flex: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: #dddcd7; color: #26262a; font-size: 14px; }
+  #payloadNote:empty { display: none; }
+  /* A running copy, in sight on every screen. */
+  #copying { flex: none; margin-bottom: 14px; padding: 10px 12px 12px; border-radius: 10px; background: #17181d; font-size: 14px; }
+  #copying > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #copying span { min-width: 0; }
+  #copying strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #copyText { color: var(--ink-soft); }
+  .bar-line { height: 6px; margin-top: 8px; border-radius: 4px; background: #33343c; overflow: hidden; }
+  .bar-line i { display: block; height: 100%; width: 0; background: var(--led); }
+  #copying button { padding: 4px 14px; font-size: 14px; }
+  #uploadNote { white-space: pre-line; }
+  .drop { margin-bottom: 24px; padding: 28px 24px; border: 2px dashed #596080; border-radius: 12px; color: var(--muted); }
+  .drop strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 4px; }
+  .drop .row { margin-top: 16px; }
+  .item { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--edge); }
+  .item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item small { display: block; color: var(--muted); font-size: 14px; }
+  .item .warn { color: #f3c969; }
+  .item img, .item .blank { width: 76px; height: 44px; flex: none; object-fit: cover; border-radius: 6px; background: #20253a; }
+  .item button { flex: none; }
+  .page a, .page .link { color: #9bb6f6; background: none; border: 0; box-shadow: none; padding: 0; border-radius: 2px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+  .page .link:hover { background: none; color: #c3d3fb; }
+  .item .link { display: block; font-size: 14px; margin-top: 4px; }
+  textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; background: #0a0b12; border: 1px solid #596080; border-radius: 8px; padding: 10px 12px; resize: vertical; }
+  @media (max-height: 760px) { .tool { min-height: 40px; padding: 4px 10px; } .tool svg { width: 26px; height: 26px; } }
+  @media (prefers-reduced-motion: reduce) { .reading .disc { animation-duration: 6s; } button:active { transform: none; } }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand"><h1>PS5 Hub</h1><span id="space"></span></div>
+  <div class="line"><span id="address"></span><span id="pads"></span></div>
+  <div id="card" aria-hidden="true"></div>
+  <button id="play" type="button">Play</button>
+  <div id="tools"></div>
+  <div class="spacer"></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="copying" hidden><div><span><strong id="copyName"></strong><span id="copyText"></span></span><button id="copyStop" type="button">Stop</button></div><div class="bar-line"><i id="copyBar"></i></div></div>
+  <div id="views">
+    <button type="button" data-view="upload">Add games</button>
+    <button type="button" data-view="saves">Saves</button>
+    <button type="button" data-view="updates">Updates</button>
+    <button type="button" data-view="report">Crash report</button>
+    <button type="button" data-view="payloads">Payloads</button>
+    <button type="button" data-view="keys">GTA 6 keys</button>
+    <button type="button" data-view="settings">Settings</button>
+  </div>
+</nav>
+<main>
+  <header>
+    <h2><span id="title"></span><span id="status" role="status"></span></h2>
+    <button id="full" type="button" hidden>Full screen</button>
+    <button id="stop" type="button" hidden>Stop</button>
+    <button id="reload" type="button">Reload</button>
+  </header>
+  <div id="stage">
+    <div id="reading" class="page reading" hidden><div><div class="disc"></div><h3 id="readTitle"></h3></div></div>
+    <div id="offline" class="page" hidden><div>
+      <div class="disc"></div>
+      <h3 id="offTitle"></h3>
+      <p id="offText"></p>
+      <div class="row">
+        <button id="startTool" type="button" class="primary" hidden>Start the trainer</button>
+        <button id="retry" type="button" class="primary">Check again</button>
+        <button id="goPayloads" type="button">Open Payloads</button>
+        <button id="force" type="button">Open anyway</button>
+      </div>
+    </div></div>
+
+    <div id="screen" class="page" hidden><div>
+      <div class="disc"></div>
+      <h3 id="screenTitle" role="status"></h3>
+      <p id="screenText"></p>
+      <button id="again" type="button" class="primary">Play</button>
+    </div></div>
+
+    <div id="welcome" class="page" hidden><form id="hello" novalidate>
+      <div class="disc"></div>
+      <h3>Welcome to PS5 Hub</h3>
+      <p>Enter your PS5’s address in your home network. The PS5 shows it in Settings > Network > Connection Status > View Connection Status, as its IPv4 address.</p>
+      <div class="field"><label for="firstHost">PS5 address</label><input id="firstHost" placeholder="192.168.1.50" autocomplete="off" spellcheck="false"></div>
+      <div class="note bad" id="firstError" role="alert"></div>
+      <button type="submit" class="primary">Connect</button>
+    </form></div>
+
+    <div id="payloads" class="page" hidden><div>
+      <h3>Payloads</h3>
+      <p>Start the programs that Payload Manager holds on the PS5. Close games first when you start something new.</p>
+      <div class="note" id="payloadNote" role="status"></div>
+      <div class="list" id="payloadList"></div>
+    </div></div>
+
+    <div id="upload" class="page" hidden><div>
+      <h3>Add games</h3>
+      <p>Copies PS1 games to PSXS5 and PS3 games to PS5SX3, and compares every file with the original. Best while nothing is running on the PS5.</p>
+      <div class="drop"><strong>Drop a game here</strong>A game’s folder, a folder full of games, or a disc image.
+        <div class="row"><button id="pickFolder" type="button">Choose a folder</button><button id="pickFile" type="button">Choose a disc image</button></div></div>
+      <div class="note" id="uploadNote" role="status"></div>
+      <div id="queue"></div>
+      <div class="row" style="margin:20px 0"><button id="send" type="button" class="primary" hidden>Copy to the PS5</button></div>
+      <div id="left"></div>
+    </div></div>
+
+    <div id="saves" class="page" hidden><div>
+      <h3>Saves</h3>
+      <p>Keeps one backup of each save on this PC. A new one replaces the old one only after it has been checked. To put a save back on the PS5, use Save Manager.</p>
+      <div class="note" id="saveNote" role="status"></div>
+      <div class="list" id="saveList"></div>
+      <button id="openBackups" type="button">Open the backup folder</button>
+    </div></div>
+
+    <div id="updates" class="page" hidden><div>
+      <h3>Updates</h3>
+      <p id="updateText">Compares the PS5’s tools with their newest versions on GitHub. Nothing is installed from here.</p>
+      <div class="note" id="updateNote" role="status"></div>
+      <div class="list" id="updateList"></div>
+    </div></div>
+
+    <div id="report" class="page" hidden><div>
+      <h3>Crash report</h3>
+      <p>Collects the PS5’s logs in a folder on this PC, so the cause is easier to find. After a crash, first start the PS5, turn on homebrew and wait for the tools. The newest five reports are kept.</p>
+      <div class="field"><label for="what">What happened? (optional)</label><textarea id="what" placeholder="For example: the game froze after ten minutes, then CE-108255-1"></textarea></div>
+      <div class="row"><button id="makeReport" type="button" class="primary">Make a report</button><button id="openReports" type="button">Open the report folder</button></div>
+      <div class="note" id="reportNote" role="status" style="margin-top:20px !important"></div>
+      <div id="problems"></div>
+    </div></div>
+
+    <div id="keys" class="page" hidden><form id="keyForm" novalidate>
+      <div class="bar">
+        <p>Click a key to change it, or + to add one. This is for GTA 6’s Default controls; the mouse looks around.</p>
+        <label class="tick"><input id="carKeys" type="checkbox">Use car keys and two-button keys</label>
+        <label class="tick"><input id="instant" type="checkbox">Instant gas and steering</label>
+      </div>
+      <div id="layouts">
+        <section><h4>On foot</h4><div class="acts" id="foot"></div></section>
+        <section><h4>In a car<small>Caps Lock switches. F10 if it gets out of step.</small></h4><div class="acts" id="car"></div></section>
+      </div>
+      <div class="bar"><button type="submit" class="primary">Save to PS5</button><button id="undoKeys" type="button">Undo changes</button><button id="suggested" type="button">Use suggested keys</button><div class="note" id="keyNote" role="status"></div></div>
+    </form></div>
+
+    <div id="settings" class="page" hidden><form id="form" novalidate>
+      <h3>Settings</h3>
+      <div class="field"><label for="host">PS5 address</label><input id="host" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="bitrate">Picture quality for Play (Mbit/s)</label><input id="bitrate" inputmode="numeric" autocomplete="off"></div>
+      <label class="tick"><input id="fullscreen" type="checkbox">Start in full screen</label>
+      <div class="field"><label for="warnAt">Warn me when the controller’s battery is down to</label><select id="warnAt"></select></div>
+      <label>Tools (name and port)</label>
+      <div id="entries"></div>
+      <button id="add" type="button">Add tool</button>
+      <div class="field" style="margin-top:32px"><label for="moonlight">Folder with Moonlight</label><input id="moonlight" autocomplete="off" spellcheck="false"></div>
+      <div class="note bad" id="error" role="alert"></div>
+      <div class="row"><button type="submit" class="primary">Save</button><button id="defaults" type="button">Restore defaults</button></div>
+      <p id="version" style="margin-top:32px"></p>
+    </form></div>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+  // Calls to the program. Each one answers later, so nothing here waits.
+  var waiting = {}, next = 1;
+  function call(cmd, args) {
+    return new Promise(function (yes, no) { waiting[next] = [yes, no]; tell(cmd, args, next++); });
+  }
+  function tell(cmd, args, id) { window.ipc.postMessage(JSON.stringify({ id: id || 0, cmd: cmd, args: args || {} })); }
+  window.answered = function (id, ok, value) { var w = waiting[id]; delete waiting[id]; if (w) w[ok ? 0 : 1](value); };
+
+  // Tools that Payload Manager can't start, by port.
+  var HOW_TO_START = {
+    8084: 'Start the PS5, turn on homebrew and wait for Payload Manager. If it is already open, check the PS5 address in Settings.',
+    8095: 'Open PSXS5 on the PS5 and turn on “Settings from your phone” in Settings > System, then check again.',
+    9090: 'It comes with nexHEN. Turn on homebrew on the PS5 and wait for nexHEN to load, then check again.'
+  };
+  var CHECK_EVERY = 20000, BLOCKS = 15;
+  // Our own trainer starts from its own screen. Its page shows only while it runs, and is read again when it comes back.
+  var TRAINER = 6172, TRAINER_FILE = '/gta6-trainer.elf', away = false, missed = false, starting = false, startNote = '';
+  var info, config, view = 'tool', current = 0, up = {}, opened = {}, buttons = [], stream = 'off', streamText = '';
+
+  function tool() { return config.tools[current]; }
+  function toast(text) { $('toast').textContent = text; $('toast').hidden = !text; clearTimeout(toast.t); toast.t = setTimeout(function () { $('toast').hidden = true; }, 6000); }
+
+  // The four controller shapes, in turn, so each tool is easy to spot.
+  var SHAPES = [['--triangle', 'M16 8.5 23 21H9Z'], ['--circle', 'M16 9.2a6.8 6.8 0 1 0 0 13.6a6.8 6.8 0 1 0 0-13.6Z'], ['--cross', 'm10.5 10.5 11 11m0-11-11 11'], ['--square', 'M10 10h12v12H10Z']];
+  function shape(i) {
+    var ns = 'http://www.w3.org/2000/svg', s = SHAPES[i % 4], svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+    svg.setAttribute('viewBox', '0 0 32 32'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', s[1]);
+    path.setAttribute('style', 'fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;stroke:var(' + s[0] + ')');
+    svg.appendChild(path); return svg;
+  }
+
+  function drawMenu() {
+    $('address').textContent = config.host; $('tools').textContent = '';
+    buttons = config.tools.map(function (t, i) {
+      var b = make('button', 'tool'); b.type = 'button';
+      b.append(shape(i), make('span', 'name', t.name), make('span', 'port', t.port), make('span', 'dot'));
+      b.addEventListener('click', function () { openTool(i); });
+      $('tools').appendChild(b); return b;
+    });
+  }
+
+  function showSpace(space) {
+    $('space').textContent = space ? Math.round(space.free / 1e9) + '/' + Math.round(space.total / 1e9) + ' GB free' : 'Space: –';
+    $('space').title = $('card').title = space ? 'Free space on the PS5' : 'Start File Manager to see free space';
+    var used = space ? Math.round((1 - space.free / space.total) * BLOCKS) : 0; $('card').textContent = '';
+    for (var i = 0; i < BLOCKS; i++) $('card').appendChild(make('i', i < used ? 'used' : ''));
+  }
+
+  // The controllers' battery. Several at once show only their numbers.
+  window.batteryIs = function (pads) {
+    $('pads').textContent = '';
+    if (pads && !pads.length) { $('pads').textContent = 'No controller'; return; }
+    (pads || []).forEach(function (p) {
+      var low = p.state === 0 && p.level <= config.battery_warning, e = make('span', 'pad' + (low ? ' low' : '')), cell = make('span', 'cell'), fill = make('i');
+      fill.style.width = p.level + '%'; cell.appendChild(fill); cell.setAttribute('aria-hidden', 'true');
+      e.append(cell, p.level + '%' + (p.state === 1 && pads.length === 1 ? ' charging' : ''));
+      e.title = p.name + ' controller: ' + p.level + '%' + ['', ', charging', ', full'][p.state]; $('pads').appendChild(e);
+    });
+  };
+
+  function seen(port, is) {
+    if (port === TRAINER) {
+      // One missed answer isn't the end of it: ask once more before its page goes away.
+      if (!is && opened[port] && !missed) { missed = true; setTimeout(function () { call('check', { port: port }).then(function (is) { seen(port, is); render(); }, function () {}); }, 1000); return; }
+      missed = false;
+      if (!is) { away = true; opened[port] = false; } else if (away) { away = false; tell('reload', { port: port }); }
+    }
+    up[port] = is;
+  }
+  function checkAll() {
+    return call('status').then(function (s) { Object.keys(s.tools).forEach(function (p) { seen(+p, s.tools[p]); }); showSpace(s.space); render(); }, function () {});
+  }
+  function check() {
+    var t = tool(), port = t.port;
+    return call('check', { port: port }).then(function (is) { seen(port, is); render(); }, function () {});
+  }
+  function openTool(i) { view = 'tool'; current = i; render(); check(); }
+
+  // The tool's page is a view of its own that the program lays over the stage.
+  var shown = '';
+  function place() {
+    var t = view === 'tool' && opened[tool().port] ? tool().port : null, r = $('stage').getBoundingClientRect(), b = 6;
+    var pic = view === 'screen' && stream === 'on', args = { port: t, stream: pic, area: { x: r.left + b, y: r.top + b, w: r.width - 2 * b, h: r.height - 2 * b } }, key = JSON.stringify(t === null && !pic ? null : args);
+    if (key !== shown) { shown = key; tell('show', args); }
+  }
+
+  function render() {
+    var t = tool(), is = up[t.port], inTool = view === 'tool';
+    if (inTool && is) opened[t.port] = true;
+    var open = inTool && !!opened[t.port];
+    buttons.forEach(function (b, i) {
+      var s = up[config.tools[i].port];
+      b.lastChild.className = 'dot' + (s ? ' on' : ''); b.title = s === undefined ? 'Checking' : s ? 'Running' : 'Not running';
+      b.setAttribute('aria-current', String(inTool && i === current));
+    });
+    document.querySelectorAll('#views button').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.view === view)); });
+    $('title').textContent = inTool ? t.name : { welcome: 'First start', screen: 'PS5 screen', upload: 'Add games', saves: 'Saves', updates: 'Updates', report: 'Crash report', payloads: 'Payloads', keys: 'GTA 6 keys', settings: 'Settings' }[view];
+    $('status').textContent = view === 'screen' && stream === 'on' ? 'Ctrl+Alt+Shift and Z frees the mouse, X is full screen, Q stops' : !inTool ? '' : is === undefined ? 'Checking…' : is ? 'Running' : 'Not running';
+    $('reload').hidden = ['payloads', 'saves', 'updates'].indexOf(view) < 0 && !inTool;
+    $('full').hidden = $('stop').hidden = view !== 'screen' || stream === 'off'; $('full').disabled = stream !== 'on';
+    $('play').setAttribute('aria-current', String(view === 'screen')); $('play').textContent = stream === 'off' || view === 'screen' ? 'Play' : 'Back to the PS5';
+    $('screen').classList.toggle('reading', stream === 'starting'); $('again').hidden = stream !== 'off';
+    $('screenTitle').textContent = { off: 'The PS5’s screen is off', starting: 'Connecting to the PS5…', stuck: 'No picture yet', on: '' }[stream]; $('screenText').textContent = streamText;
+    ['welcome', 'screen', 'upload', 'saves', 'updates', 'report', 'payloads', 'keys', 'settings'].forEach(function (v) { $(v).hidden = view !== v; });
+    document.querySelector('nav').inert = view === 'welcome';
+    $('reading').hidden = !inTool || open || is !== undefined; $('readTitle').textContent = 'Reading ' + t.name + '…';
+    $('offline').hidden = !inTool || open || is !== false;
+    if (!$('offline').hidden) {
+      var how = HOW_TO_START[t.port], own = t.port === TRAINER;
+      $('offTitle').textContent = t.name + ' isn’t running';
+      $('offText').textContent = own ? startNote || 'Open GTA 6 and load your save, then start the trainer. Every switch is off at first.' : how || 'Start it from Payloads, then check again.';
+      $('goPayloads').hidden = own || !!how; $('force').hidden = own; $('retry').className = own ? '' : 'primary';
+      $('startTool').hidden = !own; $('startTool').disabled = starting; $('startTool').textContent = starting ? 'Starting…' : 'Start the trainer';
+    }
+    place();
+  }
+
+  // Payloads
+  function drawPayloads() {
+    $('payloadNote').className = 'note'; $('payloadNote').textContent = 'Reading the list…';
+    return call('payloads').then(function (p) {
+      $('payloadNote').textContent = ''; $('payloadList').textContent = '';
+      p.forEach(function (x) {
+        var row = make('div', 'payload'), about = make('div'), b = make('button', '', 'Start'), on = x.running; b.type = 'button';
+        about.append(make('strong', '', x.name.replace(/\.(elf|bin)$/i, '')), ' ', make('small', '', x.version), make('br'), make('small', on ? 'on' : '', on ? 'Running' : x.about));
+        b.addEventListener('click', function () {
+          if (on && b.textContent === 'Start') { b.textContent = 'Start again?'; return; }
+          b.disabled = true; b.textContent = 'Starting…';
+          call('start', { path: x.path }).then(function () { b.textContent = 'Started'; setTimeout(function () { if (view === 'payloads') drawPayloads(); checkAll(); }, 4000); },
+            function (e) { b.disabled = false; b.textContent = 'Start'; $('payloadNote').className = 'note bad'; $('payloadNote').textContent = e; });
+        });
+        row.append(about, b); $('payloadList').appendChild(row);
+      });
+    }, function (e) { $('payloadNote').className = 'note bad'; $('payloadNote').textContent = e; $('payloadList').textContent = ''; });
+  }
+
+  function say(id, text, cls) { $(id).className = 'note ' + (cls || ''); $(id).textContent = text; }
+  function size(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'; }
+  function day(s) { return new Date(s * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function button(text, click, cls) { var b = make('button', cls, text); b.type = 'button'; b.addEventListener('click', click); return b; }
+  function link(text, url) { return button(text, function () { call('openPage', { url: url }); }, 'link'); }
+  function folder(place, name, note) { call('openFolder', { place: place, name: name || '' }).catch(function (e) { say(note, e); }); }
+
+  // A running copy
+  var copyStart = 0, copyStage = '', copyFrom = 0;
+  window.progress = function (p) {
+    $('copying').hidden = !p; if (!p) { copyStage = ''; return; }
+    var now = Date.now();
+    if (copyStage !== p.what + p.stage) { copyStage = p.what + p.stage; copyStart = now; copyFrom = p.done; }
+    var part = p.total ? Math.min(1, p.done / p.total) : 0, gone = (now - copyStart) / 1000, speed = gone > 3 ? (p.done - copyFrom) / gone : 0, left = speed ? (p.total - p.done) / speed : 0;
+    $('copyName').textContent = $('copyName').title = p.what; $('copyBar').style.width = part * 100 + '%';
+    $('copyText').textContent = p.stage + ' ' + Math.floor(part * 100) + '%' + (speed ? ', ' + (left > 90 ? Math.round(left / 60) + ' min' : Math.max(1, Math.round(left)) + ' s') + ' left' : '');
+  };
+  $('copyStop').addEventListener('click', function () { $('copyStop').disabled = true; $('copyText').textContent = 'Stopping…'; call('stopCopy').finally(function () { setTimeout(function () { $('copyStop').disabled = false; }, 1500); }); });
+
+  // Add games
+  var queue = [], sending = false;
+  function drawQueue() {
+    $('queue').textContent = '';
+    queue.forEach(function (g) {
+      var row = make('div', 'item'), about = make('div');
+      about.append(make('strong', '', g.title), make('small', '', g.kind + ' · ' + size(g.size)));
+      if (g.note) about.append(make('small', 'warn', g.note));
+      if (g.said) about.append(make('small', g.done ? 'good' : 'bad', g.said));
+      row.append(about);
+      if (!sending) row.append(button('Remove', function () { queue = queue.filter(function (o) { return o !== g; }); drawQueue(); }));
+      $('queue').append(row);
+    });
+    var open = queue.filter(function (g) { return !g.done; }).length;
+    $('send').hidden = !open; $('send').disabled = sending; $('send').textContent = sending ? 'Copying…' : 'Copy to the PS5' + (open > 1 ? ' (' + open + ' games)' : '');
+  }
+  function addGames(paths) {
+    if (!paths.length) return;
+    if (sending) { say('uploadNote', 'Wait until the copy is done, then add more.', 'bad'); return; }
+    say('uploadNote', 'Looking at the files…');
+    call('find', { paths: paths }).then(function (found) {
+      var wrong = [];
+      found.forEach(function (f) {
+        f.wrong.forEach(function (w) { wrong.push(w); });
+        f.games.forEach(function (g) { queue = queue.filter(function (o) { return o.done || o.path !== g.path; }); queue.push(g); });
+      });
+      say('uploadNote', wrong.join('\n'), 'bad'); drawQueue();
+    }, function (e) { say('uploadNote', e, 'bad'); });
+  }
+  window.dropped = function (paths) { if (view === 'welcome') return; if (stopWaiting) stopWaiting(); view = 'upload'; render(); drawLeft(); addGames(paths); };
+  ['pickFolder', 'pickFile'].forEach(function (id) {
+    $(id).addEventListener('click', function () { $(id).disabled = true; call('pick', { file: id === 'pickFile' }).then(function (p) { if (p) addGames([p]); }, function (e) { say('uploadNote', e, 'bad'); }).finally(function () { $(id).disabled = false; }); });
+  });
+  $('send').addEventListener('click', function () {
+    var todo = queue.filter(function (g) { return !g.done; }), good = 0;
+    sending = true; say('uploadNote', ''); todo.forEach(function (g) { g.said = ''; }); drawQueue();
+    todo.reduce(function (before, g) {
+      return before.then(function (go) {
+        if (!go) return false;
+        return call('upload', { path: g.path, title: g.title }).then(function () {
+          g.done = true; good++; g.said = 'On the PS5, every file checked. Open ' + (g.kind === 'PS1' ? 'PSXS5' : 'PS5SX3') + ' to play it.'; drawQueue(); return true;
+        }, function (e) { g.said = e; drawQueue(); return e.indexOf('Stopped') !== 0; });
+      });
+    }, Promise.resolve(true)).then(function () {
+      sending = false; drawQueue(); drawLeft(); checkAll();
+      if (view !== 'upload') toast(good === todo.length ? 'The games are on the PS5.' : 'Not every game was copied. See Add games.');
+    });
+  });
+  function drawLeft() {
+    if (sending) return;
+    call('leftovers').then(function (list) {
+      $('left').textContent = ''; if (!list.length || sending) return;
+      $('left').append(make('h4', '', 'Unfinished copies on the PS5'));
+      list.forEach(function (l) {
+        var row = make('div', 'item'), about = make('div');
+        about.append(make('strong', '', l.name), make('small', '', size(l.size) + '. Add the same game again to go on, or delete this part.'));
+        var b = button('Delete', function () {
+          if (b.textContent === 'Delete') { b.textContent = 'Delete for good?'; return; }
+          b.disabled = true; call('deleteLeftover', { name: l.name }).then(function () { drawLeft(); checkAll(); }, function (e) { b.disabled = false; b.textContent = 'Delete'; say('uploadNote', e, 'bad'); });
+        });
+        row.append(about, b); $('left').append(row);
+      });
+    }, function () { $('left').textContent = ''; });
+  }
+
+  // Saves
+  var savesTurn = 0;
+  function drawSaves() {
+    var turn = ++savesTurn; say('saveNote', 'Reading the saves…');
+    return call('saves').then(function (list) {
+      if (turn !== savesTurn) return;
+      say('saveNote', list.length ? '' : 'There are no saves on the PS5.'); $('saveList').textContent = '';
+      var pictures = [];
+      list.forEach(function (s) {
+        var row = make('div', 'item'), pic = make('div', 'blank'), about = make('div'), state = make('small', s.backup ? s.backup >= s.time ? 'good' : 'warn' : '');
+        state.textContent = !s.backup ? 'No backup yet' : 'Backup from ' + day(s.backup) + (s.backup >= s.time ? '' : '. The save is newer');
+        about.append(make('strong', '', s.name), make('small', '', s.kind + ' · ' + size(s.size) + ' · last saved ' + day(s.time)), state);
+        var b = button('Back up', function () {
+          var anyway = b.textContent !== 'Back up'; b.disabled = true; b.textContent = 'Copying…';
+          call('backUp', { key: s.key, anyway: anyway }).then(function (r) {
+            b.disabled = false;
+            if (r.ask) { b.textContent = 'Back up anyway'; say('saveNote', r.ask, 'bad'); return; }
+            b.textContent = 'Back up'; s.backup = Math.floor(Date.now() / 1000); state.className = 'good'; state.textContent = 'Backed up and checked just now'; say('saveNote', '');
+          }, function (e) { b.disabled = false; b.textContent = 'Back up'; say('saveNote', e, 'bad'); });
+        });
+        row.append(pic, about, b); $('saveList').append(row); pictures.push([s.key, pic]);
+      });
+      // One after the other, so the PS5's file server isn't flooded.
+      pictures.reduce(function (before, p) {
+        return before.then(function () { return turn !== savesTurn || view !== 'saves' ? null : call('picture', { key: p[0] }); }).then(function (data) {
+          if (data) { var img = make('img'); img.alt = ''; img.src = data; p[1].replaceWith(img); }
+        }, function () {});
+      }, Promise.resolve());
+    }, function (e) { if (turn === savesTurn) { say('saveNote', e, 'bad'); $('saveList').textContent = ''; } });
+  }
+  $('openBackups').addEventListener('click', function () { folder('backups', '', 'saveNote'); });
+
+  // Updates
+  var checkedAt = 0, checking = false;
+  function drawUpdates(again) {
+    if (checking || !again && Date.now() - checkedAt < 6e5) return;
+    checking = true; say('updateNote', 'Asking the PS5 and GitHub…');
+    call('updates').then(function (c) {
+      checking = false; checkedAt = c.ps5 ? Date.now() : 0; $('updateList').textContent = '';
+      say('updateNote', (c.ps5 ? '' : 'The PS5 doesn’t answer, so only the newest versions are shown. ') + 'Checked ' + day(Date.now() / 1000) + '.', c.ps5 ? '' : 'bad');
+      var order = { newer: 0, unknown: 1, current: 2 };
+      c.rows.sort(function (a, b) { return order[a.state] - order[b.state] || b.reports.length - a.reports.length; }).forEach(function (r) {
+        var row = make('div', 'item'), about = make('div'), n = r.reports.length + r.more;
+        about.append(make('strong', '', r.name));
+        about.append(make('small', r.state === 'current' ? 'good' : '', r.state === 'current' ? 'Up to date: ' + r.installed
+          : (r.installed ? 'You have ' + r.installed : 'Your version isn’t known') + (r.latest ? '. Newest: ' + r.latest + (r.out ? ' from ' + day(r.out).split(',')[0] : '') : '')));
+        if (r.state === 'newer' && !r.error) about.append(make('small', n ? 'bad' : '', n ? n + (n === 1 ? ' open problem report' : ' open problem reports') + ' since then mention ' + c.firmware + ':' : 'No open problem reports since then mention ' + c.firmware + '.'));
+        r.reports.forEach(function (p) { about.append(link(p.title, p.url)); });
+        if (r.error) about.append(make('small', 'bad', r.error));
+        row.append(about, button('Release notes', function () { call('openPage', { url: r.url }); })); $('updateList').append(row);
+      });
+    }, function (e) { checking = false; say('updateNote', e, 'bad'); });
+  }
+
+  // Crash report
+  $('makeReport').addEventListener('click', function () {
+    var b = this; b.disabled = true; say('reportNote', 'Collecting the logs…'); $('problems').textContent = '';
+    call('report', { what: $('what').value }).then(function (r) {
+      b.disabled = false; $('what').value = '';
+      var name = r.folder.split('\\').pop();
+      say('reportNote', 'Saved ' + r.files + ' logs in “' + name + '”.' + (r.missed.length ? ' Couldn’t be read: ' + r.missed.join(', ') + '.' : ''), r.missed.length ? 'bad' : 'good');
+      if (!r.problems.length) return;
+      $('problems').append(make('h4', '', 'Last errors the PS5 noted'));
+      r.problems.forEach(function (p) {
+        var row = make('div', 'item'), about = make('div'); about.append(make('strong', '', p.code), make('small', '', day(p.time) + ' · ' + p.app + ' · ' + p.text)); row.append(about); $('problems').append(row);
+      });
+    }, function (e) { b.disabled = false; say('reportNote', e, 'bad'); });
+  });
+  $('openReports').addEventListener('click', function () { folder('reports', '', 'reportNote'); });
+
+  // Key layout
+  var NAMES = { Space: 'Space', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Backspace', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl',
+    ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+    Semicolon: ';', Comma: ',', Minus: '-', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', BracketLeft: '[', BracketRight: ']', Quote: "'" };
+  function keyName(code) {
+    var m = /^(?:Key([A-Z])|Digit([0-9])|(F(?:[1-9]|1[0-2]))|Numpad([0-9]))$/.exec(code);
+    return m && m[3] !== 'F10' ? m[1] || m[2] || m[3] || 'Num' + m[4] : NAMES[code] || '';
+  }
+  var layout = { foot: [], car: [] }, suggested, changed = false, stopWaiting = null;
+  function keyNote(text, cls) { $('keyNote').className = 'note ' + (cls || ''); $('keyNote').textContent = text; }
+  function edited(text) { changed = true; drawLayouts(); keyNote((text ? text + ' ' : '') + 'Not saved yet.'); }
+  function actions(place) {
+    var i = place === 'foot' ? 2 : 3;
+    return info.controls.filter(function (c) { return c[i]; }).map(function (c) { return { name: c[0], sign: c[1], text: c[0] === 'half' && place === 'car' && config.instant_driving ? 'Half steering' : c[i] }; })
+      .concat(info.combos.filter(function (c) { return c[place]; }).map(function (c) { return { name: c.name, sign: c.sign, text: c[place] }; }));
+  }
+  // Gives an action a key, instead of the key it had if there is one. The key leaves the action it had before.
+  function assign(place, action, key, instead) {
+    var taken = layout[place].filter(function (b) { return b.key === key && b.button !== action.name; })[0];
+    var other = taken && actions(place).filter(function (a) { return a.name === taken.button; })[0];
+    var at = layout[place].findIndex(function (b) { return b.key === instead; }), bind = { key: key, button: action.name };
+    if (at >= 0) layout[place][at] = bind; else layout[place].push(bind);
+    layout[place] = layout[place].filter(function (b) { return b === bind || b.key !== key; });
+    edited(other ? key + ' no longer does “' + other.text + '”.' : '');
+  }
+  function pickKey(b, done) {
+    if (stopWaiting) stopWaiting();
+    var was = b.textContent; b.textContent = 'Press a key'; b.classList.add('waiting'); keyNote('Press a key or a mouse button. For the left mouse button, click the same place again. Click elsewhere to cancel.');
+    var events = ['keydown', 'mousedown', 'wheel'];
+    stopWaiting = function (name) {
+      stopWaiting = null; events.forEach(function (e) { window.removeEventListener(e, on, true); }); window.removeEventListener('blur', cancel);
+      b.textContent = was; b.classList.remove('waiting');
+      if (name) done(name); else keyNote(changed ? 'Not saved yet.' : '');
+    };
+    function on(e) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.type === 'wheel') return stopWaiting(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
+      if (e.type === 'mousedown') return stopWaiting(e.button ? 'Mouse' + [0, 2, 3, 4, 5][e.button] : e.target === b ? 'Mouse1' : '');
+      var name = keyName(e.code); if (name) stopWaiting(name); else keyNote('That key can’t be used. Press another one.');
+    }
+    function cancel() { if (stopWaiting) stopWaiting(); }
+    events.forEach(function (e) { window.addEventListener(e, on, { capture: true, passive: false }); }); window.addEventListener('blur', cancel);
+  }
+  var SHOWN = { Mouse1: 'LMB', Mouse2: 'MMB', Mouse3: 'RMB', Mouse4: 'M4', Mouse5: 'M5', WheelUp: 'Wheel ↑', WheelDown: 'Wheel ↓', Up: '↑', Down: '↓', Left: '←', Right: '→', Backspace: 'Back' };
+  function drawLayouts() {
+    ['foot', 'car'].forEach(function (place) {
+      $(place).textContent = '';
+      actions(place).forEach(function (a) {
+        var row = make('div', 'act'); row.title = a.text; row.append(make('i', '', a.sign), make('span', '', a.text));
+        layout[place].filter(function (b) { return b.button === a.name; }).forEach(function (b) {
+          var chip = make('div', 'chip'), k = make('button', 'key', SHOWN[b.key] || b.key), x = make('button', 'x', '×');
+          k.type = x.type = 'button'; k.setAttribute('aria-label', a.text + ': ' + b.key + '. Change'); x.setAttribute('aria-label', 'Remove ' + b.key);
+          k.addEventListener('click', function () { pickKey(k, function (name) { assign(place, a, name, b.key); }); });
+          x.addEventListener('click', function () { layout[place] = layout[place].filter(function (o) { return o !== b; }); edited(); });
+          chip.append(k, x); row.appendChild(chip);
+        });
+        var add = make('button', 'plus', '+'); add.type = 'button'; add.setAttribute('aria-label', 'Add a key: ' + a.text);
+        add.addEventListener('click', function () { pickKey(add, function (name) { assign(place, a, name); }); });
+        row.appendChild(add); $(place).appendChild(row);
+      });
+    });
+  }
+  function canSave(yes) {
+    if (!yes && stopWaiting) stopWaiting();
+    $('layouts').inert = !yes;
+    ['[type=submit]', '#undoKeys', '#suggested'].forEach(function (s) { $('keyForm').querySelector(s).disabled = !yes; }); }
+  function copy(x) { return JSON.parse(JSON.stringify(x)); }
+  function drawKeys() {
+    keyNote('Reading the layout from the PS5…'); canSave(false);
+    call('keys').then(function (k) {
+      suggested = k.suggested; changed = !k.foot || !k.ready; layout = { foot: k.foot || copy(suggested.foot), car: k.car };
+      drawLayouts(); canSave(true);
+      keyNote(!k.foot ? 'The PS5 has no GTA 6 layout made here yet. These are the suggested keys. Save to use them.' : k.ready ? '' : 'Some of the car keys are new. Save once, and they work.');
+    }, function (e) {
+      // Changes that aren't saved stay; without any, opening this screen again tries again.
+      if (suggested) canSave(true); else $('undoKeys').disabled = false;
+      keyNote(e, 'bad');
+    });
+  }
+  // A reload would throw away changes that aren't saved.
+  window.addEventListener('keydown', function (e) { if (e.code === 'F5' || e.ctrlKey && e.code === 'KeyR') e.preventDefault(); });
+  $('undoKeys').addEventListener('click', function () { if (stopWaiting) stopWaiting(); drawKeys(); });
+  $('suggested').addEventListener('click', function () { if (stopWaiting) stopWaiting(); layout = copy(suggested); edited('These are keys like in GTA V on a PC.'); });
+  $('keys').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  $('keyForm').addEventListener('submit', function (e) {
+    e.preventDefault(); if (stopWaiting) stopWaiting();
+    keyNote('Saving…'); canSave(false);
+    call('saveKeys', layout).then(function (said) {
+      changed = false; canSave(true);
+      keyNote(said + (config.car_keys ? '' : ' Tick “Use car keys and two-button keys” to use those.'), 'good');
+    }, function (e) { canSave(true); keyNote(e, 'bad'); });
+  });
+  $('carKeys').addEventListener('change', function () {
+    var c = JSON.parse(JSON.stringify(config)); c.car_keys = this.checked;
+    call('save', { config: c }).then(function () { config = c; toast(c.car_keys ? 'Car keys and two-button keys are on.' : 'Car keys and two-button keys are off.'); }, function (e) { toast(e); $('carKeys').checked = config.car_keys; });
+  });
+
+  $('instant').addEventListener('change', function () {
+    var c = JSON.parse(JSON.stringify(config)); c.instant_driving = this.checked;
+    call('save', { config: c }).then(function () { config = c; drawLayouts(); toast('Instant gas and steering is ' + (c.instant_driving ? 'on' : 'off') + (stream === 'off' ? '.' : ' from the next time you press Play.')); }, function (e) { toast(e); $('instant').checked = config.instant_driving; });
+  });
+
+  // Settings
+  function addEntry(name, port) {
+    var row = make('div', 'entry'), n = make('input'), p = make('input'), x = make('button', '', 'Remove');
+    n.value = name; n.placeholder = 'Name'; n.setAttribute('aria-label', 'Tool name'); p.value = port; p.placeholder = 'Port'; p.inputMode = 'numeric'; p.setAttribute('aria-label', 'Port');
+    x.type = 'button'; x.addEventListener('click', function () { row.remove(); }); row.append(n, p, x); $('entries').appendChild(row); return n;
+  }
+  function fillWarnings(at) {
+    var steps = [0, 10, 15, 20, 25, 30, 40, 50]; if (steps.indexOf(at) < 0) steps = steps.concat(at).sort(function (a, b) { return a - b; });
+    $('warnAt').textContent = ''; steps.forEach(function (s) { var o = make('option', '', s ? s + '%' : 'Never'); o.value = s; $('warnAt').appendChild(o); }); $('warnAt').value = at;
+  }
+  function fillForm(c) {
+    $('host').value = c.host; $('bitrate').value = c.bitrate_mbps; $('fullscreen').checked = c.start_full_screen; fillWarnings(c.battery_warning); $('moonlight').value = c.moonlight;
+    $('entries').textContent = ''; $('error').textContent = ''; c.tools.forEach(function (t) { addEntry(t.name, t.port); });
+  }
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = Object.assign({}, config, { host: $('host').value.trim(), bitrate_mbps: +$('bitrate').value, start_full_screen: $('fullscreen').checked, battery_warning: +$('warnAt').value, moonlight: $('moonlight').value.trim(), tools: [] });
+    if (!Number.isInteger(c.bitrate_mbps)) { $('error').textContent = 'Enter the bitrate as a whole number.'; return; }
+    var bad = '';
+    Array.from($('entries').children).forEach(function (r) {
+      var name = r.children[0].value.trim(), port = r.children[1].value.trim(); if (!name && !port) return;
+      if (!/^\d{1,5}$/.test(port) || +port < 1 || +port > 65535) bad = bad || (name || 'A tool') + ' needs a port from 1 to 65535.';
+      c.tools.push({ name: name, port: +port });
+    });
+    if (bad) { $('error').textContent = bad; return; }
+    call('save', { config: c }).then(function () {
+      var same = config.host === c.host && JSON.stringify(config.tools) === JSON.stringify(c.tools); config = c;
+      if (!same) { opened = {}; up = {}; current = 0; shown = ''; drawMenu(); }
+      $('error').textContent = ''; toast('Settings saved.'); render(); checkAll();
+    }, function (e) { $('error').textContent = e; });
+  });
+  $('defaults').addEventListener('click', function () { fillForm(Object.assign({}, info.defaults, { host: $('host').value })); });
+  $('hello').addEventListener('submit', function (e) {
+    e.preventDefault(); $('firstError').textContent = '';
+    var c = Object.assign({}, config, { host: $('firstHost').value.trim() });
+    call('save', { config: c }).then(function () { config = c; up = {}; drawMenu(); openTool(0); checkAll(); }, function (e) { $('firstError').textContent = e; });
+  });
+  $('add').addEventListener('click', function () { addEntry('', '').focus(); });
+  document.querySelectorAll('#views button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (stopWaiting) stopWaiting();
+      view = b.dataset.view; render();
+      if (view === 'payloads') drawPayloads(); else if (view === 'upload') drawLeft(); else if (view === 'saves') drawSaves(); else if (view === 'updates') drawUpdates(false); else if (view === 'report') $('what').focus(); else if (view === 'keys') { $('carKeys').checked = config.car_keys; $('instant').checked = config.instant_driving; if (!changed) drawKeys(); } else { fillForm(config); $('version').textContent = 'PS5 Hub ' + info.version; }
+    });
+  });
+  // The PS5's screen. The picture is Moonlight's, which the program lays over the stage.
+  function play() {
+    if (stopWaiting) stopWaiting();
+    view = 'screen';
+    if (stream === 'off') { stream = 'starting'; streamText = ''; }
+    render();
+    call('play').then(function (note) { if (note) toast(note); }, function (e) { stream = 'off'; streamText = e; render(); });
+  }
+  window.streamIs = function (state, seen) {
+    stream = state === 'ended' ? 'off' : state;
+    streamText = state === 'stuck' ? 'Moonlight’s own window has opened and shows what is wrong.' : state === 'ended' && !seen ? 'Moonlight closed before a picture came. Check that ProsperoSunshine’s host is started on the PS5, then try again.' : '';
+    render();
+  };
+  $('play').addEventListener('click', play); $('again').addEventListener('click', play);
+  $('stop').addEventListener('click', function () { call('stop'); });
+  $('full').addEventListener('click', function () { call('fullScreen'); });
+  $('reload').addEventListener('click', function () {
+    if (view === 'payloads') { drawPayloads(); return; }
+    if (view === 'saves') { drawSaves(); return; }
+    if (view === 'updates') { drawUpdates(true); return; }
+    if (opened[tool().port]) tell('reload', { port: tool().port }); else delete up[tool().port];
+    render(); check();
+  });
+  $('retry').addEventListener('click', function () { startNote = ''; delete up[tool().port]; render(); check(); });
+  function trainerUp(tries) {
+    return call('check', { port: TRAINER }).then(function (is) {
+      return is || !tries ? is : new Promise(function (go) { setTimeout(go, 700); }).then(function () { return trainerUp(tries - 1); });
+    });
+  }
+  $('startTool').addEventListener('click', function () {
+    starting = true; startNote = ''; render();
+    call('payloads').then(function (list) {
+      var file = list.find(function (x) { return x.path.endsWith(TRAINER_FILE); });
+      if (!file) throw 'The trainer isn’t in Payload Manager. Upload gta6-trainer.elf there first.';
+      return call('start', { path: file.path });
+    }).then(function () { return trainerUp(8); }).then(function (is) {
+      if (is) seen(TRAINER, true); else startNote = 'The PS5 started it, but it doesn’t answer yet. Check again in a moment.';
+    }).catch(function (e) { startNote = String(e); }).then(function () { starting = false; render(); });
+  });
+  $('force').addEventListener('click', function () { opened[tool().port] = true; render(); });
+  $('goPayloads').addEventListener('click', function () { document.querySelector('[data-view=payloads]').click(); });
+  new ResizeObserver(function () { if (config) place(); }).observe($('stage'));
+
+  call('state').then(function (s) {
+    info = s; config = s.config; if (!config.host) view = 'welcome';
+    drawMenu(); showSpace(null); $('space').textContent = ''; batteryIs(s.pads); render(); if (!config.host) $('firstHost').focus();
+    requestAnimationFrame(function () { tell('ready'); });
+    checkAll();
+    setInterval(function () { if (!document.hidden) checkAll(); }, CHECK_EVERY);
+  });
+})();
+</script>
+</body>
+</html>

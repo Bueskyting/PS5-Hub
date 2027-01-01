@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>PS5 Hub</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 18px; border: 2px solid #f0616d; background: #232327; color: #f0efeb; font: 16px/1.35 Bahnschrift, "Segoe UI", system-ui, sans-serif; }
+  .cell { position: relative; flex: none; width: 46px; height: 24px; border: 2px solid #f0efeb; border-radius: 5px; padding: 3px; }
+  .cell::after { content: ""; position: absolute; right: -7px; top: 6px; width: 4px; height: 12px; border-radius: 0 2px 2px 0; background: #f0efeb; }
+  .cell i { display: block; height: 100%; min-width: 4px; width: LEVEL%; border-radius: 2px; background: #f0616d; }
+  strong { display: block; font-size: 18px; } p { margin: 0; color: #c9c8c3; }
+</style></head>
+<body role="alert"><div class="cell"><i></i></div><div><strong>Controller battery: LEVEL%</strong><p>Plug it in soon.</p></div></body></html>

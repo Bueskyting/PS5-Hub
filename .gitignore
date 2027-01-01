@@ -1,0 +1,11 @@
+/target
+*.elf
+*.pdb
+
+# what the hub keeps next to itself
+/data
+/Moonlight
+/Save backups
+/Crash reports
+settings*.json
+previous-keys.txt

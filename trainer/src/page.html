@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GTA 6 Trainer</title>
+<style>
+:root{color-scheme:dark;--bg:#17181b;--card:#22242a;--line:#34373f;--text:#eceef2;--dim:#a3a8b4;--on:#2fb67c;--warn:#f0b64a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}h1{font-size:22px;margin:0 0 2px}header{position:relative;padding-right:150px}#quit{position:absolute;right:0;top:0}.dim{color:var(--dim);font-size:14px}
+/* the picture (bg.webp), dark enough to read on */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0e0f13b8,#0e0f13b8),url(/bg.webp) 50% 35%/cover}h1,h2,#state,#note,#foot,#hint{text-shadow:0 1px 3px #000}#state,#foot,#hint,h2{color:#d3d7df}
+#state{margin:0}.card{background:#1d1f25d9;border:1px solid var(--line);border-radius:12px;padding:6px 16px;margin:0 0 14px}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row>div{flex:1;min-width:0}
+.sw{flex:none;width:54px;height:30px;border-radius:15px;border:1px solid #6b7080;background:#3a3d46;position:relative;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#dfe2e8;transition:left .15s}
+.sw[aria-checked=true]{background:var(--on);border-color:var(--on)}.sw[aria-checked=true]::after{left:27px}
+h2{font-size:15px;margin:18px 0 8px;font-weight:600}select{flex:none;border:1px solid #6b7080;background:#3a3d46;color:var(--text);border-radius:8px;padding:9px 8px;font:inherit}
+.btn{flex:none;border:1px solid #6b7080;background:#3a3d46;color:var(--text);border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+button:disabled,select:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #7db4ff;outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px 0;text-align:right;font-weight:400}th{color:var(--dim);font-size:14px}td:first-child,th:first-child{text-align:left}
+#note{color:var(--warn);min-height:22px;margin:2px 0 0;font-size:14px}@media(prefers-reduced-motion:reduce){.sw::after{transition:none}}
+#hint{display:none}#place{width:150px}
+/* everything in one window: two columns of switches from 700px, places and readings beside them from 880px */
+@media(min-width:700px){main{max-width:1680px;padding:12px 18px 8px;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}header,#side{grid-column:1/-1}#sw{display:contents}#side{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+h2{margin:8px 0 4px}.card{padding:1px 14px;margin:0 0 4px}.row{--p:2px;padding:var(--p) 0;line-height:1.3;gap:10px}.row .dim{font-size:13px}.btn,select{padding:4px 10px}td,th{padding:2px 0}#foot,#hint{margin:2px 0 0;font-size:13px}table{font-size:14px}td:not([colspan]){white-space:nowrap}td+td,th+th{padding-left:10px!important}.row>div{text-wrap:balance}.row .dim,.row br{display:none}#hint{display:block}}
+@media(min-width:880px){main{grid-template-columns:1fr 1fr 1fr}#side{grid-column:auto;display:block}#place{width:clamp(110px,calc(33vw - 190px),230px)}.row{--p:clamp(2px,calc((100vh - 646px)/24),12px)}td,th{padding:clamp(2px,calc((100vh - 590px)/22),9px) 0}}
+@media(min-width:1280px) and (min-height:830px),(min-width:1000px) and (min-height:900px){.row .dim,.row br{display:inline}#hint{display:none}.row{--p:clamp(2px,calc((100vh - 734px)/24),12px)}}
+@media(min-width:1000px) and (max-width:1279px) and (min-height:900px){.row{--p:clamp(2px,calc((100vh - 890px)/24),12px)}}
+</style></head><body><main>
+<header><h1>GTA 6 Trainer</h1><p id="state" class="dim" role="status">Connecting…</p><p id="note" role="alert"></p><button class="btn" id="quit">Stop the trainer</button></header>
+<div id="sw"><div id="c0"></div><div id="c1"></div></div>
+<div id="side"><div id="c2"></div><div id="read"><h2>Read from the game</h2>
+<div class="card"><table><thead><tr><th></th><th>You</th><th>Partner</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="dim" id="foot"></p><p class="dim" id="hint">Point at an option to see what it does.</p></div></div>
+</main><script>
+const $=i=>document.getElementById(i),GROUPS=[
+['Character','c0',[['god','No damage','Health and armor stay as they are. Partner too.'],['stamina','Endless stamina','Run and swim without getting tired.'],['focus','Dead Eye always full','The slow motion meter fills up at once.'],['fast','Run 3 times faster','Running and sprinting. Walking stays normal.'],['jump','Super jump','Jump much higher than normal.'],['!heal','Refill health','Once, for both characters.','Refill']]],
+['Guns','c0',[['ammo','Unlimited ammo','For every gun of the character you play.'],['rapid','Rapid fire','No wait between shots, for guns in your hand.'],['aim','Super accuracy','Shots go exactly where you aim.'],['recoil','No recoil','Guns stay still. Needs a moment the first time.'],['onehit','One-hit kill','Every hit you land is deadly, fists too.']]],
+['Police and story','c1',[['wanted','Never wanted','Stars go away at once and the search ends.'],['ignore','Police ignore you','Police and army do not react to you.'],['profile','Best criminal profile','Keeps Jason and Lucia at +10.'],['relation','Best relationship','Keeps Jason and Lucia at the top level.']]],
+['Cars','c1',[['car','No car damage','No dents or flat tires either, in the car you drive.'],['fuel','Fuel never runs out','Keeps the tank of your car full.'],['nitro','Bigger nitro','Lasts 10 times longer. Needs nitro fitted.'],['unlock','Unlock nearby cars','Within 15 meters. Show cars can stay shut.'],['!spawn','Random car','Puts a different parked car in front of you.','Bring']]],
+['Places, money and time','c2',[['!go','Drive to','Only while you sit in a car.','Go'],['!cash','Fill your pocket','Cash up to $20,000. More can break shops.','Fill'],['clock','Stop the clock','The time of day stays as it is.'],['!time','Set the time','Changes the hour of the current day.','Set']]]];
+const SW=GROUPS.flatMap(g=>g[2]).filter(r=>r[0][0]!=='!'),BT=['heal','cash','time','spawn','go'];
+const PLACES=['Ocean Beach','Waxman Island','Vice City Airport','Grassrivers Center','Mile Zero Air Station, Keys','Abismo Key State Park','H. J. Edwards Airport','Emerald Springs swamp','Kelly County','Starlet Motel, north-west'];
+const PICK={time:['hour',[...Array(24).keys()].map(i=>[i,String(i).padStart(2,'0')+':00']),12],go:['place',[[10,'Surprise me'],...PLACES.map((n,i)=>[i,n]),[11,'Back to where I was']],10]};
+const ST={closed:'The game is closed.',loading:'The game is starting…',version:'This game version is not supported. The trainer does nothing.',waiting:'Waiting for your character. Load a save first.',ready:'Connected to the game.'};
+let busy=0,gone=0;
+for(const[h,at,l]of GROUPS){const e=document.createElement('h2'),c=document.createElement('div');e.textContent=h;c.className='card';$(at).append(e,c);
+for(const[k,t,d,b]of l){const a=k[0]==='!',n=a?k.slice(1):k,r=document.createElement('div'),p=PICK[n];r.className='row';r.title=d;
+r.innerHTML=`<div><b id="l-${n}">${t}</b><br><span class="dim">${d}</span></div>`+(p?`<select id="${p[0]}" aria-labelledby="l-${n}">`+p[1].map(([v,s])=>`<option value="${v}"${v===p[2]?' selected':''}>${s}</option>`).join('')+'</select>':'')+(a?`<button class="btn" id="${n}" aria-describedby="l-${n}" disabled>${b}</button>`:`<button class="sw" role="switch" aria-checked="false" aria-labelledby="l-${n}" id="s-${n}" disabled></button>`);c.append(r);
+$(a?n:'s-'+n).onclick=a?()=>send(p?n+'/'+$(p[0]).value:n,t):e=>send('set/'+n+'/'+(e.currentTarget.getAttribute('aria-checked')==='true'?0:1),t)}}
+let msg='';
+async function send(p,t){if(busy)return;busy=1;msg='';try{const r=await(await fetch('/api/'+p,{method:'POST',headers:{'X-Trainer':'1'}})).json();if(!r.ok&&!r.said)msg=t+' did not work right now.'}catch{msg='No answer from the trainer.'}busy=0;look()}
+$('quit').onclick=async()=>{if(!confirm('Switch everything off and stop the trainer?'))return;try{await fetch('/api/quit',{method:'POST',headers:{'X-Trainer':'1'}})}catch{}gone=1;$('state').textContent='The trainer was stopped. Start it again from Payload Manager.';for(const b of document.querySelectorAll('button'))b.disabled=true};
+const f=v=>v==null?'–':Number.isInteger(v)?v:v.toFixed(1);
+async function look(){if(gone)return;try{const c=new AbortController(),k=setTimeout(()=>c.abort(),4000),s=await(await fetch('/api/state',{signal:c.signal})).json();clearTimeout(k);if(gone)return;
+const ok=s.state==='ready',y=s.you||{},p=s.partner||{};$('state').textContent=ST[s.state]||s.state;$('note').textContent=msg||s.note;
+for(const[n]of SW){const b=$('s-'+n);b.setAttribute('aria-checked',!!s[n]);b.disabled=!ok&&!s[n]}for(const b of BT)$(b).disabled=!ok||(s.moving&&(b==='go'||b==='spawn'));for(const p in PICK)$(PICK[p][0]).disabled=!ok;
+const yn=v=>v==null?'–':v?'yes':'no',rows=[['Health',y.hp==null?'–':f(y.hp)+' / '+f(y.hp_max),p.hp==null?'–':f(p.hp)+' / '+f(p.hp_max)],['Stars',f(y.stars),f(p.stars)],['No damage active',yn(y.protected),yn(p.protected)],['Unlimited ammo active',ok?yn(s.ammo_live):'–','–']];
+$('tb').innerHTML=rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+`<tr><td>Criminal profile</td><td colspan="2">Jason ${f(s.jason)}, Lucia ${f(s.lucia)}</td></tr>`+[['Relationship',s.rel==null?'–':s.rel+' of 100'+(s.rel_locked?', locked':'')],['Your car',!s.in_car?'not in a car':[s.tank==null?'':'fuel '+Math.round(s.tank)+'%',s.nitro_now==null?'no nitro':'nitro '+Math.round(s.nitro_now)+'%',s.car?(s.car_safe?'protected':'not protected yet'):''].filter(Boolean).join(', ')],['Cash',s.cash==null?'–':'$'+s.cash.toLocaleString('en-US')],['Game time',s.time||'–']].map(r=>`<tr><td>${r[0]}</td><td colspan="2">${r[1]}</td></tr>`).join('');
+$('foot').textContent=`Changes made: ${s.writes}. Refused: ${s.refused}${s.refused?' (code '+s.code+')':''}.`}catch{$('state').textContent='No answer from the trainer. Is it running on the PS5?';for(const b of document.querySelectorAll('.row button,select'))b.disabled=true}}
+look();setInterval(look,1000);
+</script></body></html>

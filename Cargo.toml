@@ -1,0 +1,32 @@
+[package]
+name = "ps5-hub"
+version = "1.7.1"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "PS5 Hub: one window for the homebrew tools on a PS5"
+
+[[bin]]
+name = "PS5-Hub"
+path = "src/main.rs"
+
+[dependencies]
+rfd = { version = "0.18", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+wry = "0.58"
+
+[dependencies.windows-sys]
+version = "0.101"
+features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_JobObjects", "Win32_System_Power", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"]
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+panic = "abort"
