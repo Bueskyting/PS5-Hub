@@ -27,10 +27,11 @@
   .brand { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 4px; }
   nav h1 { font-size: 23px; line-height: 1.2; font-weight: 700; margin: 0; white-space: nowrap; }
   #space { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
-  .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 4px 12px; color: var(--ink-soft); font-size: 14px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin: 2px 4px 12px; color: var(--ink-soft); font-size: 14px; }
   #address { overflow-wrap: anywhere; }
   #pads { display: flex; gap: 10px; white-space: nowrap; }
-  .pad { display: inline-flex; align-items: center; gap: 8px; }
+  .pad { display: inline-flex; align-items: center; gap: 7px; }
+  .pad svg { width: 27px; height: 18px; flex: none; }
   .cell { position: relative; width: 26px; height: 13px; border: 1.5px solid var(--ink-soft); border-radius: 3px; padding: 1.5px; }
   .cell::after { content: ""; position: absolute; right: -4.5px; top: 2.5px; width: 2.5px; height: 5px; border-radius: 0 1px 1px 0; background: var(--ink-soft); }
   .cell i { display: block; height: 100%; min-width: 2px; border-radius: 1px; background: var(--led); }
@@ -173,6 +174,12 @@
 <nav>
   <div class="brand"><h1>PS5 Hub</h1><span id="space"></span></div>
   <div class="line"><span id="address"></span><span id="pads"></span></div>
+  <!-- The first PlayStation's controller, without sticks. -->
+  <svg hidden><symbol id="controller" viewBox="0 0 54 36">
+    <path fill="currentColor" d="M9.5 4.6V3.2Q9.5 1 11.7 1h6.1Q20 1 20 3.2v1.4h14V3.2Q34 1 36.200 1h6.100Q44.500 1 44.500 3.200v1.700Q50 7 51 14l2 12.500q.9 7.500-4.800 7.500-3.100 0-4.700-3.500l-3.200-7q-3.800.2-6.800-3.500h-13q-3 3.700-6.800 3.500l-3.200 7Q8.900 34 5.800 34 .1 34 1 26.500L3 14Q4 7 9.500 4.600z"/>
+    <path fill="#232327" d="M12.700 8.500h3.600v3.700H20v3.600h-3.700v3.700h-3.600v-3.700H9v-3.600h3.700zM22.500 14h3.400v2.200h-3.400zM28.100 14h3.400v2.200h-3.400z"/>
+    <circle cx="39.500" cy="9.500" r="2.300" fill="#0b8f70"/><circle cx="44" cy="14" r="2.300" fill="#d3303f"/><circle cx="39.500" cy="18.500" r="2.300" fill="#3b63d6"/><circle cx="35" cy="14" r="2.300" fill="#c2438c"/>
+  </symbol></svg>
   <div id="card" aria-hidden="true"></div>
   <button id="play" type="button">Play</button>
   <div id="tools"></div>
@@ -351,14 +358,19 @@
     for (var i = 0; i < BLOCKS; i++) $('card').appendChild(make('i', i < used ? 'used' : ''));
   }
 
-  // The controllers' battery. Several at once show only their numbers.
+  // The controllers' battery. Several at once show only a controller and a number each.
+  function controller() {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#controller'); svg.setAttribute('aria-hidden', 'true'); svg.appendChild(use); return svg;
+  }
   window.batteryIs = function (pads) {
     $('pads').textContent = '';
     if (pads && !pads.length) { $('pads').textContent = 'No controller'; return; }
     (pads || []).forEach(function (p) {
       var low = p.state === 0 && p.level <= config.battery_warning, e = make('span', 'pad' + (low ? ' low' : '')), cell = make('span', 'cell'), fill = make('i');
       fill.style.width = p.level + '%'; cell.appendChild(fill); cell.setAttribute('aria-hidden', 'true');
-      e.append(cell, p.level + '%' + (p.state === 1 && pads.length === 1 ? ' charging' : ''));
+      e.appendChild(controller()); if (pads.length === 1) e.appendChild(cell);
+      e.append(p.level + '%' + (p.state === 1 && pads.length === 1 ? ' charging' : ''));
       e.title = p.name + ' controller: ' + p.level + '%' + ['', ', charging', ', full'][p.state]; $('pads').appendChild(e);
     });
   };
